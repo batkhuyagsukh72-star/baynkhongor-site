@@ -120,7 +120,11 @@ async function vHome() {
   ]);
   const A = arts ?? [];
   if (!A.length) {
-    return `<div class="wrap"><div class="empty" style="padding-block:80px"><img src="${esc(C.brand.logo ? media(C.brand.logo) : "/assets/img/logo-full.webp")}" alt="" width="140" height="140"><h1 style="color:var(--ink);font-size:36px">${esc(C.home.empty_title)}</h1><span>${esc(C.home.empty_text)}</span><a class="btn amb" href="/zurag">Хонгор Зураг үзэх</a></div></div>`;
+    // Before the first article: a welcome banner (decorative illustrations) instead of an empty page.
+    const feat = [["/zurag", "zurag", "Хонгор Зураг", "Эвентийн зургаа selfie-гээр олоорой"], ["/video", "video", "Видео", "Сурвалжлага, ярилцлага, шууд дамжуулалт"], ["/medee?t=oron-nutag", "oron-nutag", "Орон нутаг", "Сум, багийн мэдээ, арга хэмжээ"]];
+    return `<div class="wrap"><section class="welcome"><img src="/assets/img/home/hero.webp" alt="" fetchpriority="high" width="1344" height="752"><div class="tx"><span class="wel-eb">${esc(C.home.empty_eyebrow)}</span><h1>${esc(C.home.empty_title)}</h1><p>${esc(C.home.empty_text)}</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn amb" href="/zurag">Хонгор Зураг үзэх</a><a class="btn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)" href="/about#tipForm">Мэдээ илгээх</a></div></div></section>
+      <div class="wfeat">${feat.map(([u, k, t, s]) => `<a href="${u}"><img src="/assets/img/home/${k}.webp" alt="" loading="lazy" width="720" height="484"><span>${t}<small>${s}</small></span></a>`).join("")}</div>
+      <section class="soum"><div class="in"><div><span class="eyebrow">${esc(C.home.soum_eyebrow)}</span><h2 style="margin-top:6px">${esc(C.home.soum_title)}</h2><p style="color:var(--muted);margin-top:8px;max-width:38ch">${esc(C.home.soum_text)}</p></div><div class="soums">${SOUMS.map((s) => `<a href="/medee?s=${encodeURIComponent(s)}">${esc(s)}</a>`).join("")}</div></div></section></div>`;
   }
   const lead = A.find((a) => a.featured) ?? A[0];
   const rest = A.filter((a) => a !== lead);

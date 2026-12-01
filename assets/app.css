@@ -595,3 +595,24 @@ body.is-admin .top,body.is-admin #ticker,body.is-admin footer{display:none}
 .qpay-box #qpayResult{grid-column:1/-1;font-weight:700}
 .qpay-box #qpayResult:empty{display:none}
 .adm-noimg{display:grid;place-items:center;height:110px;border:1.5px dashed var(--line);border-radius:8px;color:var(--muted);font-size:13.5px;font-weight:700}
+
+/* empty homepage: welcome banner (shown until the first article) */
+.welcome{position:relative;border-radius:18px;overflow:hidden;min-height:440px;display:flex;align-items:flex-end;color:#fff;background:#000;isolation:isolate;margin-top:18px}
+.welcome>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;animation:kb 20s ease-in-out infinite alternate}
+.welcome::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,0) 25%,rgba(0,0,0,.45) 55%,rgba(0,0,0,.88))}
+.welcome .tx{padding:clamp(18px,3.4vw,40px);display:grid;gap:14px;max-width:720px}
+.welcome h1{font-size:clamp(32px,5vw,60px);line-height:1.04;text-wrap:balance}
+.welcome p{font-size:16.5px;line-height:1.55;color:rgba(255,255,255,.88);max-width:56ch}
+.wfeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.wfeat a{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:3/2;color:#fff;display:flex;align-items:flex-end;isolation:isolate;background:#111}
+.wfeat img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .5s}
+.wfeat a::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.78))}
+.wfeat a:hover img{transform:scale(1.04)}
+.wfeat span{padding:14px 16px;font-weight:800;font-size:18px;display:grid;gap:3px}
+.wfeat small{font-weight:500;font-size:13.5px;color:rgba(255,255,255,.85)}
+@media (max-width:760px){.wfeat{grid-template-columns:1fr}.wfeat a{aspect-ratio:16/9}.welcome{min-height:380px}}
+@media (prefers-reduced-motion:reduce){.welcome>img{animation:none}}
+.welcome .wel-eb{justify-self:start;background:rgba(0,0,0,.5);color:#F2B23A;border:1px solid rgba(242,178,58,.45);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;backdrop-filter:blur(4px)}
+/* phones: the about button becomes an icon so the wordmark never gets cut */
+@media (max-width:480px){.about-btn{font-size:0;gap:0;padding:8px}.about-btn svg{display:block;width:18px;height:18px}}
+@media (max-width:480px){.welcome .wel-eb{font-size:10.5px;letter-spacing:.03em}}
