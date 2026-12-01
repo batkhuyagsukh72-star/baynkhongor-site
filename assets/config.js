@@ -1,0 +1,2 @@
+// Interim: GitHub Pages + photos from S3 (see infra/build-pages.sh).
+window.BK_CONFIG = { SUPABASE_URL: "https://fipsxnwpygopxzkunvqx.supabase.co", SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpcHN4bndweWdvcHh6a3VudnF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjQxMDAsImV4cCI6MjExMTYwMDEwMH0.0xiQqL5gkHWEIFX3FOZX-rf1ePhwxMV861UBzZJxwJw", MEDIA_URL: "https://baynkhongor-media-152560775364.s3.ap-northeast-2.amazonaws.com/", SITE_URL: "https://baynkhongor.mn" };
