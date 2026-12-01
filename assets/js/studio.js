@@ -1,8 +1,8 @@
 // Зурагчны самбар: e-mail code login, events, bulk upload, own media, revenue report, payout details.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js";
-import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js";
-import { go, setMeta } from "./main.js";
-import { prepare, put } from "./imgproc.js";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796153657";
+import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796153657";
+import { go, setMeta } from "./main.js?v=1796153657";
+import { prepare, put } from "./imgproc.js?v=1796153657";
 
 const CATS = ["Спорт", "Марафон", "Наадам", "Төгсөлт", "Тоглолт", "Сургууль", "Хурим", "Албан ёсны", "Бусад"];
 
@@ -219,7 +219,7 @@ async function runQueue() {
   try { lock = await navigator.wakeLock?.request("screen"); } catch { /* optional */ }
   const engine = Q.cfg.face_engine === "browser" ? "browser" : "aws";
   let face = null;
-  try { face = await import("./face.js"); } catch { /* precheck optional */ }
+  try { face = await import("./face.js?v=1796153657"); } catch { /* precheck optional */ }
   try {
     while (true) {
       const batch = Q.rows.filter((r) => r.st === "Хүлээгдэж байна").slice(0, 6);

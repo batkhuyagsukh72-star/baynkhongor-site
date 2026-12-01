@@ -1,11 +1,11 @@
-import { store } from "./util.js";
+import { store } from "./util.js?v=1796153657";
 
 const C = window.BK_CONFIG;
 export const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "bk-auth" },
 });
 
-export const media = (key) => !key ? "/assets/img/og-default.jpg" : /^(https?:|data:|blob:|\/assets\/)/.test(key) ? key : C.MEDIA_URL + key.replace(/^\//, "");
+export const media = (key) => !key ? (globalThis.BK_FALLBACK || "/assets/img/og-default.jpg") : /^(https?:|data:|blob:|\/assets\/)/.test(key) ? key : C.MEDIA_URL + key.replace(/^\//, "");
 
 export class ApiError extends Error {
   constructor(code, message, status) { super(message || code); this.code = code; this.status = status; }

@@ -1,7 +1,7 @@
 // Site content edited from Админ → «Сайтын агуулга». Defaults below are used until the admin saves,
 // and for any field left empty, so the site never shows blanks.
-import { sb, media } from "./api.js";
-import { $, esc, TOPICS, SOUMS } from "./util.js";
+import { sb, media } from "./api.js?v=1796153657";
+import { $, esc, TOPICS, SOUMS } from "./util.js?v=1796153657";
 
 export const DEFAULT = {
   brand: { name: "Baynkhongor.mn", tagline: "Баянхонгорын мэдээ, мэдээлэл", logo: "" },
@@ -31,6 +31,24 @@ export const DEFAULT = {
     empty_eyebrow: "Баянхонгор аймгийн мэдээ, мэдээлэл",
     empty_title: "Аймгийнхаа мэдээг нэг дороос",
     empty_text: "Мэдээ, сурвалжлага, видео болон эвентийн зургууд удахгүй энд гарна. Хонгор Зураг-аас эвентийн зургаа одоо ч хайж болно.",
+    hero_btn: "Хонгор Зураг үзэх",
+    hero_btn_url: "/zurag",
+    hero_btn2: "Мэдээ илгээх",
+    hero_btn2_url: "/about#tipForm",
+    tiles: [
+      { image: "/assets/img/home/zurag.webp", title: "Хонгор Зураг", text: "Эвентийн зургаа selfie-гээр олоорой", url: "/zurag" },
+      { image: "/assets/img/home/video.webp", title: "Видео", text: "Сурвалжлага, ярилцлага, шууд дамжуулалт", url: "/video" },
+      { image: "/assets/img/home/oron-nutag.webp", title: "Орон нутаг", text: "Сум, багийн мэдээ, арга хэмжээ", url: "/medee?t=oron-nutag" },
+    ],
+  },
+  // Site images. "" = the default below, "none" = no image, otherwise an uploaded key or a /assets/ path.
+  images: {
+    hero: "/assets/img/home/hero.webp",
+    promo1: "/assets/img/home/zurag.webp",
+    promo2: "/assets/img/home/oron-nutag.webp",
+    promo3: "/assets/img/home/hero.webp",
+    about: "",
+    fallback: "/assets/img/og-default.jpg",
   },
   about: {
     eyebrow: "Бидний тухай",
@@ -76,14 +94,16 @@ export const DEFAULT = {
 /** Live content: defaults deep-merged with what the admin saved. */
 export const C = structuredClone(DEFAULT);
 
-function merge(base, over) {
-  if (Array.isArray(base)) return Array.isArray(over) && over.length ? over : base;
+// lists the admin may empty on purpose; other lists (topics, soums) fall back to the defaults when empty
+const EMPTY_OK = new Set(["home.tiles", "about.facts", "about.team"]);
+function merge(base, over, path = "") {
+  if (Array.isArray(base)) return Array.isArray(over) && (over.length || EMPTY_OK.has(path)) ? over : base;
   if (base && typeof base === "object") {
     const out = { ...base };
     for (const k of Object.keys(over || {})) {
       const v = over[k];
       if (v === "" || v == null) continue;
-      out[k] = k in base ? merge(base[k], v) : v;
+      out[k] = k in base ? merge(base[k], v, path ? `${path}.${k}` : k) : v;
     }
     return out;
   }
@@ -97,7 +117,11 @@ export function setContent(saved) {
   for (const k of Object.keys(TOPICS)) delete TOPICS[k];
   for (const [k, v] of C.topics) TOPICS[k] = v;
   SOUMS.splice(0, SOUMS.length, ...C.soums);
+  globalThis.BK_FALLBACK = C.images.fallback === "none" ? "/assets/img/og-default.jpg" : media(C.images.fallback);
 }
+
+/** URL of a site image setting, or "" when set to "none". */
+export const siteImg = (v) => (!v || v === "none" ? "" : media(v));
 
 export async function loadContent() {
   try {

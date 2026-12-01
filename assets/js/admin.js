@@ -1,11 +1,11 @@
 // Редакцийн самбар: dashboard, articles editor, monthly local events, photo events, orders, staff & payouts,
 // removal requests & tips, settings & ad slots. Every write is also enforced by RLS on the server.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js";
-import { fn, hasRole, media, rpc, sb, staff } from "./api.js";
-import { go, setMeta } from "./main.js";
-import { loginView, logout } from "./studio.js";
-import { put } from "./imgproc.js";
-import { C, DEFAULT, setContent, applyChrome, logoSrc } from "./content.js";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796153657";
+import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796153657";
+import { go, setMeta } from "./main.js?v=1796153657";
+import { loginView, logout } from "./studio.js?v=1796153657";
+import { put } from "./imgproc.js?v=1796153657";
+import { C, logoSrc } from "./content.js?v=1796153657";
 
 const I = {
   dash: '<rect x="3" y="3" width="7" height="8" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="15" width="7" height="6" rx="1.6"/>',
@@ -37,7 +37,7 @@ const GROUPS = [
   ["Агуулга", [
     ["medee", "Мэдээ", "journalist", "news", "articles_review", "Нийтлэл бичих, хянах, нийтлэх"],
     ["arga-hemjee", "Сарын арга хэмжээ", "editor", "cal", null, "Нүүр хуудасны орон нутгийн хуваарь"],
-    ["agulga", "Сайтын агуулга", "admin", "site", null, "Лого, текст, холбоо барих, ангилал"],
+    ["agulga", "Сайтын агуулга", "admin", "site", null, "Сайтын бүх зураг, бичиг, цэс, холбоо барих"],
   ]],
   ["Хонгор Зураг", [
     ["eventuud", "Эвент зураг", "admin", "camera", "events_pending", "Эвент үүсгэх, батлах, үнэ"],
@@ -63,7 +63,7 @@ export async function view(p, q) {
   const cur = allowed.find(([k]) => k === tab) ? tab : allowed[0][0];
   if (cur !== tab) { go("/admin" + (allowed[0][0] ? "/" + allowed[0][0] : ""), { replace: true }); return ""; }
   const stats = hasRole(me, "admin") ? await rpc("admin_stats", {}).catch(() => ({})) : {};
-  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: vContent, ugaalga: vPrints };
+  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796153657")).vContent(...x), ugaalga: vPrints };
   const body = await V[cur](me, q, sub, stats);
   const [, label, , , , hint] = TABS.find(([k]) => k === cur);
   const title = cur === "medee" && sub ? (sub === "new" ? "Шинэ мэдээ" : "Мэдээ засах") : label;
@@ -88,7 +88,8 @@ export async function view(p, q) {
   }).join("");
   const pending = TABS.filter(([k]) => allowed.some(([a]) => a === k)).reduce((n, t) => n + (t[4] ? Number(stats[t[4]] ?? 0) : 0), 0);
   const initials = (me.display_name || me.email).trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const acts = cur === "medee" && !sub && hasRole(me, "journalist") ? `<a class="btn pri sm" href="/admin/medee/new">${ic("plus")}<span class="lbl">Шинэ мэдээ</span></a>` : "";
+  const acts = cur === "medee" && !sub && hasRole(me, "journalist") ? `<a class="btn pri sm" href="/admin/medee/new">${ic("plus")}<span class="lbl">Шинэ мэдээ</span></a>`
+    : cur === "agulga" ? (await import("./admin-content.js?v=1796153657")).topActions() : "";
   return `<div class="adm">
     <aside class="adm-side" id="admSide" aria-label="Самбарын цэс">
       <div class="adm-brand"><img src="${esc(logoSrc())}" alt="" width="36" height="36"><div><b>${esc(C.brand.name)}</b><small>Редакцийн самбар</small></div><button class="adm-x" id="admClose" aria-label="Цэс хаах">${ic("close")}</button></div>
@@ -189,7 +190,7 @@ async function resizeToBlob(file, max = 1600, png = false) {
 export async function uploadAsset(file, max = 1600, png = false) {
   const blob = file.type === "image/gif" ? file : await resizeToBlob(file, max, png);
   const ext = file.type === "image/gif" ? "gif" : png ? "png" : "jpg";
-  const r = await fn("upload-url", { asset: { ext, bytes: blob.size } });
+  const r = await fn("upload-url", { asset: { ext, bytes: blob.size, name: file.name } });
   await put(r.put, blob, { gif: "image/gif", png: "image/png", jpg: "image/jpeg" }[ext]);
   return r.key;
 }
@@ -531,133 +532,6 @@ async function vSettings() {
       <p class="note">Хөдөлгүүр солиход өмнө оруулсан зургийн индекс шилжихгүй. Улирлын эхэнд шийдэх нь зөв.</p>
       <button class="btn pri">Хадгалах</button></form>
     <div style="display:grid;gap:14px;align-content:start"><h3 style="font-size:22px">Реклам байршил</h3>${(slots ?? []).map((s) => `<form class="panel form" data-slot="${esc(s.slot)}"><b>${esc(SLOT[s.slot] ?? s.slot)}</b><img src="${s.image_url ? esc(media(s.image_url)) : ""}" alt="" style="border-radius:8px;width:100%;max-height:140px;object-fit:cover" ${s.image_url ? "" : "hidden"}><div class="adm-noimg" ${s.image_url ? "hidden" : ""}>Баннер оруулаагүй</div><input type="hidden" name="image_url" value="${esc(s.image_url ?? "")}"><label class="btn out sm" style="cursor:pointer;width:max-content">Баннер зураг сонгох<input type="file" name="img" accept="image/*" hidden></label><div class="field"><label>Холбоос</label><input name="link_url" class="inp" value="${esc(s.link_url ?? "")}" placeholder="https://…"></div><label class="check"><input type="checkbox" name="active" ${s.active ? "checked" : ""}> Идэвхтэй</label><button class="btn out sm">Хадгалах</button></form>`).join("")}</div></div>`;
-}
-
-/* ───────── site content (everything a visitor reads that is not an article) ───────── */
-const FORM = [
-  ["Ерөнхий", [["brand.name", "Сайтын нэр"], ["brand.tagline", "Уриа (логоны доор)"], ["brand.logo", "Лого (тунгалаг PNG сайн)", "image"], ["seo.title", "Хөтчийн таб, Google-ийн гарчиг"], ["seo.description", "Google-ийн тайлбар", "textarea"]]],
-  ["Цэс, толгой хэсэг", [["nav.home", "Цэс 1"], ["nav.news", "Цэс 2"], ["nav.video", "Цэс 3"], ["nav.photos", "Цэс 4"], ["nav.photo_btn", "Шар товч"], ["nav.about_btn", "«Бидний тухай» товч"], ["ticker_label", "Гүйдэг мөрийн шошго"]]],
-  ["Нүүр хуудас", [["home.featured_label", "Онцлох мэдээний шошго"], ["home.local_eyebrow", "Сарын арга хэмжээ · жижиг гарчиг"], ["home.local_title", "Сарын арга хэмжээ · гарчиг"], ["home.local_empty", "Арга хэмжээ байхгүй үеийн бичиг"], ["home.local_link", "Доод холбоосын бичиг"],
-    ["home.soum_eyebrow", "Сумын хэсэг · жижиг гарчиг"], ["home.soum_title", "Сумын хэсэг · гарчиг"], ["home.soum_text", "Сумын хэсэг · тайлбар", "textarea"], ["home.video_title", "Видео хэсгийн гарчиг"],
-    ["home.promo_badge", "Хонгор Зураг · шошго"], ["home.promo_title", "Хонгор Зураг · гарчиг"], ["home.promo_text", "Хонгор Зураг · тайлбар", "textarea"], ["home.promo_btn", "Хонгор Зураг · товч 1"], ["home.promo_btn2", "Хонгор Зураг · товч 2"],
-    ["home.latest_title", "«Сүүлийн мэдээ» гарчиг"], ["home.popular_title", "«Их уншсан» гарчиг"]]],
-  ["Бидний тухай, холбоо барих", [["about.eyebrow", "Жижиг гарчиг"], ["about.title", "Гарчиг"], ["about.text", "Танилцуулга (мөр бүр догол мөр)", "textarea"], ["about.facts", "Тоон баримтууд", "facts"], ["about.address", "Хаяг"], ["about.map_query", "Газрын зураг: Google Maps-д хайх нэр эсвэл координат (жишээ: 46.1946,100.7181)"], ["about.phone", "Утас"], ["about.email", "Имэйл"],
-    ["about.team_title", "Багийн хэсгийн гарчиг"], ["about.team", "Баг (хоосон бол харагдахгүй)", "team"],
-    ["about.ad_title", "Рекламын хэсгийн гарчиг"], ["about.ad_text", "Рекламын тайлбар", "textarea"], ["about.tip_title", "«Мэдээ ирүүлэх» гарчиг"], ["about.tip_label", "«Мэдээ ирүүлэх» асуулт"]]],
-  ["Хэмжилт (Meta Pixel)", [["tracking.meta_pixel", "Meta Pixel ID — Events Manager-ээс (зөвхөн тоо). Хоосон бол ачаалагдахгүй"]]],
-  ["Сошиал холбоос", [["social.facebook", "Facebook"], ["social.youtube", "YouTube"], ["social.instagram", "Instagram"], ["social.tiktok", "TikTok"]]],
-  ["Хөл хэсэг", [["footer.text", "Тайлбар"], ["footer.address", "Хаяг, утас"], ["footer.copyright", "© дараах нэр"]]],
-  ["Зураг угаалгах", [["print.title", "Цэс, хуудасны нэр"], ["print.text", "Тайлбар", "textarea"], ["print.pickup", "Очиж авах хаяг, цаг"], ["print.pickup_note", "Очиж авах тайлбар (хүргэлтгүй гэдгийг)", "textarea"], ["print.ready_days", "Бэлэн болох хугацаа"]]],
-  ["Хонгор Зураг", [["photos.title", "Эвентийн жагсаалтын гарчиг"], ["photos.intro", "Тайлбар"], ["photos.consent", "Selfie-ийн зөвшөөрлийн бичиг", "textarea"], ["photos.checkout_note", "Төлбөрийн доорх бичиг", "textarea"]]],
-  ["Мэдээний ангилал", [["topics", "Ангилал (нэрийг нь сольж, шинээр нэмж болно)", "topics"]]],
-  ["Сумууд", [["soums", "Сумын жагсаалт (мөр бүрт нэг сум)", "lines"]]],
-  ["Нууцлалын бодлого", [["privacy_html", "Текст (хоосон бол үндсэн текст харагдана)", "rich"]]],
-];
-const getPath = (o, p) => p.split(".").reduce((x, k) => (x == null ? x : x[k]), o);
-function setPath(o, p, v) { const ks = p.split("."); let x = o; ks.slice(0, -1).forEach((k) => (x = x[k] ??= {})); x[ks.at(-1)] = v; }
-
-function fieldHtml([path, label, type]) {
-  const v = getPath(C, path), def = getPath(DEFAULT, path), id = "c-" + path.replace(/\W/g, "-");
-  if (type === "image") return `<div class="field"><label>${label}</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img id="${id}-img" src="${esc(v ? media(v) : "/assets/img/mark.webp")}" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:10px;background:var(--sunk)"><input type="hidden" data-path="${path}" value="${esc(v ?? "")}"><label class="btn out sm" style="cursor:pointer">Солих<input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" data-logo="${path}" hidden></label><button type="button" class="linkbtn" data-clear="${path}">Анхныхаар</button></div></div>`;
-  if (type === "facts") return `<div class="field"><label>${label}</label><div id="facts" style="display:grid;gap:6px">${(v ?? []).map(factRow).join("")}</div><button type="button" class="btn out sm" id="addFact" style="width:max-content">+ Нэмэх</button></div>`;
-  if (type === "team") return `<div class="field"><label>${label}</label><div id="team" style="display:grid;gap:8px">${(v ?? []).map(teamRow).join("")}</div><button type="button" class="btn out sm" id="addMember" style="width:max-content">+ Хүн нэмэх</button></div>`;
-  if (type === "topics") return `<div class="field"><label>${label}</label><div id="topics" style="display:grid;gap:6px">${(v ?? []).map(([k, n]) => topicRow(k, n)).join("")}</div><button type="button" class="btn out sm" id="addTopic" style="width:max-content">+ Ангилал нэмэх</button><span class="meta">Устгасан ангиллын хуучин мэдээ «Мэдээ» гэж харагдана.</span></div>`;
-  if (type === "lines") return `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" class="inp" rows="8" data-path="${path}" data-type="lines">${esc((v ?? []).join("\n"))}</textarea></div>`;
-  if (type === "rich") return `<div class="field"><label>${label}</label><div class="ed-tools">${[["bold", "B"], ["h2", "H2"], ["insertUnorderedList", "• Жагсаалт"]].map(([c, t]) => `<button type="button" data-rcmd="${c}">${t}</button>`).join("")}</div><div class="editor" contenteditable="true" data-path="${path}" data-type="rich" style="min-height:180px">${window.DOMPurify.sanitize(v || "")}</div></div>`;
-  const ph = def && def !== v ? ` placeholder="${esc(def)}"` : "";
-  return type === "textarea"
-    ? `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" class="inp" rows="3" data-path="${path}"${ph}>${esc(v ?? "")}</textarea></div>`
-    : `<div class="field"><label for="${id}">${label}</label><input id="${id}" class="inp" data-path="${path}" value="${esc(v ?? "")}"${ph}></div>`;
-}
-const factRow = (f = { value: "", label: "" }) => `<div class="frow" style="display:grid;grid-template-columns:110px 1fr auto;gap:6px"><input class="inp" data-f="value" value="${esc(f.value)}" placeholder="31K+"><input class="inp" data-f="label" value="${esc(f.label)}" placeholder="Facebook дагагч"><button type="button" class="btn out sm" data-rm-row>✕</button></div>`;
-const teamRow = (m = { name: "", role: "", photo: "" }) => `<div class="mrow" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><img src="${esc(m.photo ? media(m.photo) : "/assets/img/mark.webp")}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px;background:var(--sunk)"><input type="hidden" data-m="photo" value="${esc(m.photo ?? "")}"><input class="inp" data-m="name" value="${esc(m.name)}" placeholder="Нэр" maxlength="80" style="flex:1;min-width:130px"><input class="inp" data-m="role" value="${esc(m.role ?? "")}" placeholder="Албан тушаал" maxlength="80" style="flex:1;min-width:130px"><label class="btn out sm" style="cursor:pointer">Зураг<input type="file" accept="image/*" data-mphoto hidden></label><button type="button" class="btn out sm" data-mup aria-label="Дээш">↑</button><button type="button" class="btn out sm" data-rm-row aria-label="Устгах">✕</button></div>`;
-const topicRow = (k = "", n = "") => `<div class="trow" style="display:grid;grid-template-columns:140px 1fr auto auto auto;gap:6px;align-items:center"><input class="inp" data-t="key" value="${esc(k)}" ${k ? "readonly" : ""} placeholder="latin-key" pattern="[a-z0-9-]{2,40}" title="Латин жижиг үсэг, тоо, зураас"><input class="inp" data-t="label" value="${esc(n)}" placeholder="Ангиллын нэр"><button type="button" class="btn out sm" data-up aria-label="Дээш">↑</button><button type="button" class="btn out sm" data-down aria-label="Доош">↓</button><button type="button" class="btn out sm" data-rm-row aria-label="Устгах">✕</button></div>`;
-
-async function vContent(me) {
-  const [{ data: row }, { data: hist }] = await Promise.all([
-    sb.from("settings").select("value, updated_at").eq("key", "site").maybeSingle(),
-    sb.from("settings_history").select("id, value, changed_at").eq("key", "site").order("changed_at", { ascending: false }).limit(20),
-  ]);
-  setContent(row?.value ?? {});
-  after(() => bindContent(hist ?? []));
-  return `<div class="shead" style="margin-bottom:14px"><p class="meta" style="max-width:70ch">Сайт дээрх мэдээнээс бусад бүх бичиг, лого, цэс, холбоо барих мэдээлэл, ангилал, сумын жагсаалтыг эндээс сольно. Хоосон үлдээсэн талбарт анхны бичиг харагдана. Хадгалах бүрт өмнөх хувилбар хадгалагдаж, нэг товчоор сэргээгдэнэ.</p><a class="btn out sm" href="/" target="_blank">Сайтыг шинэ цонхонд үзэх</a></div>
-    <form id="contentForm" class="two" style="padding-top:0;grid-template-columns:minmax(0,1fr) 300px">
-      <div style="display:grid;gap:12px">${FORM.map(([title, fields], i) => `<details class="panel" ${i === 0 ? "open" : ""}><summary style="font-weight:800;font-size:17px;cursor:pointer">${title}</summary><div class="form" style="margin-top:12px">${fields.map(fieldHtml).join("")}</div></details>`).join("")}</div>
-      <div style="display:grid;gap:12px;align-content:start;position:sticky;top:12px">
-        <div class="panel form"><button class="btn pri">Хадгалах</button><span class="meta" id="cMsg">${row?.updated_at ? "Сүүлд хадгалсан: " + dateMn(row.updated_at, true) : "Одоогоор анхны бичгүүд харагдаж байна"}</span></div>
-        <div class="panel"><b>Өмнөх хувилбарууд</b>${hist?.length ? hist.map((h) => `<div class="sum" style="align-items:center"><span class="num">${dateMn(h.changed_at, true)}</span><button type="button" class="btn out sm" data-restore="${h.id}">Сэргээх</button></div>`).join("") : '<p class="meta">Хадгалсны дараа энд гарна.</p>'}<button type="button" class="linkbtn" id="cReset" style="margin-top:8px">Бүгдийг анхны байдалд оруулах</button></div>
-      </div></form>`;
-}
-
-function collect() {
-  const out = {};
-  $$("[data-path]").forEach((el) => {
-    const p = el.dataset.path;
-    if (el.dataset.type === "lines") setPath(out, p, el.value.split("\n").map((x) => x.trim()).filter(Boolean));
-    else if (el.dataset.type === "rich") { const h = window.DOMPurify.sanitize(el.innerHTML).trim(); setPath(out, p, h === "<br>" ? "" : h); }
-    else setPath(out, p, el.value.trim());
-  });
-  setPath(out, "about.facts", $$("#facts .frow").map((r) => ({ value: r.querySelector("[data-f=value]").value.trim(), label: r.querySelector("[data-f=label]").value.trim() })).filter((f) => f.value || f.label));
-  setPath(out, "about.team", $$("#team .mrow").map((r) => ({ name: r.querySelector("[data-m=name]").value.trim(), role: r.querySelector("[data-m=role]").value.trim(), photo: r.querySelector("[data-m=photo]").value })).filter((m) => m.name));
-  const topics = $$("#topics .trow").map((r) => [r.querySelector("[data-t=key]").value.trim() || slugify(r.querySelector("[data-t=label]").value), r.querySelector("[data-t=label]").value.trim()]).filter(([k, n]) => k && n);
-  setPath(out, "topics", topics);
-  return out;
-}
-
-async function saveContent(value, msg = "Хадгаллаа") {
-  const bad = (value.topics ?? []).find(([k]) => !/^[a-z0-9-]{2,40}$/.test(k));
-  if (bad) { toast(`Ангиллын түлхүүр «${bad[0]}» буруу: латин жижиг үсэг, тоо, зураас`); return false; }
-  const { error } = await sb.from("settings").upsert({ key: "site", value, is_public: true });
-  if (error) { toast(error.message); return false; }
-  setContent(value); applyChrome(); toast(msg);
-  return true;
-}
-
-function bindContent(hist) {
-  const form = $("#contentForm");
-  form.addEventListener("submit", async (e) => { e.preventDefault(); if (await saveContent(collect())) rerender(); });
-  form.addEventListener("click", (e) => {
-    const t = e.target;
-    if (t.closest("[data-rm-row]")) t.closest(".frow, .trow, .mrow").remove();
-    if (t.closest("[data-mup]")) { const r = t.closest(".mrow"); r.previousElementSibling?.before(r); }
-    if (t.id === "addMember") $("#team").insertAdjacentHTML("beforeend", teamRow());
-    if (t.closest("[data-up]")) { const r = t.closest(".trow"); r.previousElementSibling?.before(r); }
-    if (t.closest("[data-down]")) { const r = t.closest(".trow"); r.nextElementSibling?.after(r); }
-    if (t.id === "addFact") $("#facts").insertAdjacentHTML("beforeend", factRow());
-    if (t.id === "addTopic") $("#topics").insertAdjacentHTML("beforeend", topicRow());
-    const rc = t.closest("[data-rcmd]");
-    if (rc) { const ed = rc.parentElement.nextElementSibling; ed.focus(); rc.dataset.rcmd === "h2" ? document.execCommand("formatBlock", false, "h2") : document.execCommand(rc.dataset.rcmd); }
-    const cl = t.closest("[data-clear]");
-    if (cl) { const p = cl.dataset.clear; form.querySelector(`[data-path="${p}"]`).value = ""; $(`#c-${p.replace(/\W/g, "-")}-img`).src = "/assets/img/mark.webp"; }
-    const rs = t.closest("[data-restore]");
-    if (rs) {
-      if (rs.dataset.confirm !== "1") { rs.dataset.confirm = "1"; rs.textContent = "Итгэлтэй юу?"; return; }
-      const h = hist.find((x) => x.id === +rs.dataset.restore);
-      saveContent(h.value, "Хувилбар сэргээгдлээ").then((ok) => ok && rerender());
-    }
-    if (t.id === "cReset") {
-      if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Бүх өөрчлөлт арилна. Дахин дарж баталгаажуул"; return; }
-      saveContent({}, "Анхны байдалд орлоо").then((ok) => ok && rerender());
-    }
-  });
-  form.addEventListener("change", async (e) => {
-    const inp = e.target.closest("[data-mphoto]"); if (!inp) return;
-    const file = inp.files[0]; inp.value = ""; if (!file) return;
-    const row = inp.closest(".mrow"); toast("Зураг хуулж байна…");
-    try { const key = await uploadAsset(file, 600); row.querySelector("[data-m=photo]").value = key; row.querySelector("img").src = media(key); toast("Зураг солигдлоо. «Хадгалах» дарна уу."); }
-    catch (err) { toast(err.message); }
-  });
-  $$("[data-logo]").forEach((inp) => inp.addEventListener("change", async () => {
-    const file = inp.files[0]; inp.value = ""; if (!file) return;
-    toast("Лого хуулж байна…");
-    try {
-      const key = await uploadAsset(file, 512, true);
-      const p = inp.dataset.logo;
-      form.querySelector(`[data-path="${p}"]`).value = key;
-      $(`#c-${p.replace(/\W/g, "-")}-img`).src = media(key);
-      toast("Лого солигдлоо. «Хадгалах» дарна уу.");
-    } catch (err) { toast(err.message); }
-  }));
 }
 
 /* ───────── A5 print orders ───────── */

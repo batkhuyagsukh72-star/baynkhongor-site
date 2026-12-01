@@ -1,8 +1,8 @@
 // Baynkhongor.mn — public site: router, chrome, news views. Photo marketplace, studio and admin load on demand.
-import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js";
-import { sb, media, rpc, cart } from "./api.js";
-import { C, loadContent, logoSrc } from "./content.js";
-import { initTracking, pageView } from "./track.js";
+import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796153657";
+import { sb, media, rpc, cart } from "./api.js?v=1796153657";
+import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796153657";
+import { initTracking, pageView } from "./track.js?v=1796153657";
 
 const app = $("#app");
 const NAV = () => [["/", C.nav.home], ["/medee", C.nav.news], ["/video", C.nav.video], ["/zurag", C.nav.photos]];
@@ -54,9 +54,9 @@ export async function render() {
     else if ((m = p.match(/^\/news\/([a-z0-9-]+)$/))) html = await vArticle(m[1]);
     else if (p === "/about") html = vAbout();
     else if (p === "/nuuts") html = vPrivacy();
-    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js"); html = await mod.view(p, q); }
-    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js"); html = await mod.view(p, q); }
-    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js"); html = await mod.view(p, q); }
+    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796153657"); html = await mod.view(p, q); }
+    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796153657"); html = await mod.view(p, q); }
+    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796153657"); html = await mod.view(p, q); }
     else html = v404();
   } catch (e) {
     console.error(e);
@@ -120,10 +120,11 @@ async function vHome() {
   ]);
   const A = arts ?? [];
   if (!A.length) {
-    // Before the first article: a welcome banner (decorative illustrations) instead of an empty page.
-    const feat = [["/zurag", "zurag", "Хонгор Зураг", "Эвентийн зургаа selfie-гээр олоорой"], ["/video", "video", "Видео", "Сурвалжлага, ярилцлага, шууд дамжуулалт"], ["/medee?t=oron-nutag", "oron-nutag", "Орон нутаг", "Сум, багийн мэдээ, арга хэмжээ"]];
-    return `<div class="wrap"><section class="welcome"><img src="/assets/img/home/hero.webp" alt="" fetchpriority="high" width="1344" height="752"><div class="tx"><span class="wel-eb">${esc(C.home.empty_eyebrow)}</span><h1>${esc(C.home.empty_title)}</h1><p>${esc(C.home.empty_text)}</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn amb" href="/zurag">Хонгор Зураг үзэх</a><a class="btn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)" href="/about#tipForm">Мэдээ илгээх</a></div></div></section>
-      <div class="wfeat">${feat.map(([u, k, t, s]) => `<a href="${u}"><img src="/assets/img/home/${k}.webp" alt="" loading="lazy" width="720" height="484"><span>${t}<small>${s}</small></span></a>`).join("")}</div>
+    // Before the first article: a welcome banner and feature tiles, all editable from Админ → Сайтын агуулга.
+    const H = C.home, hero = siteImg(C.images.hero), link = (u) => esc(u || "/");
+    const tiles = (H.tiles ?? []).filter((t) => t.title);
+    return `<div class="wrap"><section class="welcome${hero ? "" : " noimg"}">${hero ? `<img src="${esc(hero)}" alt="" fetchpriority="high" width="1344" height="752">` : ""}<div class="tx">${H.empty_eyebrow ? `<span class="wel-eb">${esc(H.empty_eyebrow)}</span>` : ""}<h1>${esc(H.empty_title)}</h1><p>${esc(H.empty_text)}</p><div style="display:flex;gap:10px;flex-wrap:wrap">${H.hero_btn ? `<a class="btn amb" href="${link(H.hero_btn_url)}">${esc(H.hero_btn)}</a>` : ""}${H.hero_btn2 ? `<a class="btn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)" href="${link(H.hero_btn2_url)}">${esc(H.hero_btn2)}</a>` : ""}</div></div></section>
+      ${tiles.length ? `<div class="wfeat">${tiles.map((t) => { const im = siteImg(t.image); return `<a href="${link(t.url)}">${im ? `<img src="${esc(im)}" alt="" loading="lazy" width="720" height="484">` : ""}<span>${esc(t.title)}${t.text ? `<small>${esc(t.text)}</small>` : ""}</span></a>`; }).join("")}</div>` : ""}
       <section class="soum"><div class="in"><div><span class="eyebrow">${esc(C.home.soum_eyebrow)}</span><h2 style="margin-top:6px">${esc(C.home.soum_title)}</h2><p style="color:var(--muted);margin-top:8px;max-width:38ch">${esc(C.home.soum_text)}</p></div><div class="soums">${SOUMS.map((s) => `<a href="/medee?s=${encodeURIComponent(s)}">${esc(s)}</a>`).join("")}</div></div></section></div>`;
   }
   const lead = A.find((a) => a.featured) ?? A[0];
@@ -146,7 +147,8 @@ async function vHome() {
   const ev = evs ?? [];
   // collage: event covers, repeated when fewer than three events have one yet
   const covers = ev.filter((e) => e.cover?.preview_key).map((e) => media(e.cover.preview_key));
-  const col = (i) => covers.length ? covers[i % covers.length] : "/assets/img/og-default.jpg";
+  const promo = [C.images.promo1, C.images.promo2, C.images.promo3].map(siteImg).filter(Boolean);
+  const col = (i) => covers.length ? covers[i % covers.length] : promo.length ? promo[i % promo.length] : media("");
   h += `<div class="wrap"><section class="block"><div class="zshow"><div><span class="pill" style="background:#1C1200;color:#F2B23A">${esc(C.home.promo_badge)}</span><h2 style="margin-top:14px">${esc(C.home.promo_title)}</h2><p>${esc(C.home.promo_text)}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px">${ev[0] ? `<a class="btn" style="background:#1C1200;color:#fff" href="/zurag/${esc(ev[0].slug)}?face=1">${esc(C.home.promo_btn)}</a>` : ""}<a class="btn" style="background:#fff;color:#1C1200" href="/zurag">${esc(C.home.promo_btn2)}</a></div></div>
     <div class="collage" aria-hidden="true"><div class="p p1">${img(col(0), "")}</div><div class="p p2">${img(col(1), "")}</div><div class="p p3">${img(col(2), "")}</div>${ev[0] ? `<div class="findcard"><img src="${esc(logoSrc())}" alt=""><div>${esc(ev[0].name)}<small>${ev[0].photo_count.toLocaleString("en-US")} зураг</small></div></div>` : ""}</div></div></section>`;
   const pop = (popular ?? []).length ? popular : A.slice(0, 5);
@@ -252,7 +254,7 @@ function vAbout() {
   const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQ)}&z=16&hl=mn&output=embed`;
   const team = (A.team ?? []).filter((m) => m.name);
   const paras = A.text.split(/\n{2,}|\n/).filter(Boolean).map((t) => `<p style="font-size:17px;max-width:60ch">${esc(t)}</p>`).join("");
-  return `<div class="wrap"><div class="about"><div style="display:grid;gap:16px;align-content:start"><img src="${esc(C.brand.logo ? media(C.brand.logo) : "/assets/img/logo-full.webp")}" alt="${esc(C.brand.name)} лого" width="132" height="132" style="width:132px;height:132px;object-fit:contain"><span class="eyebrow">${esc(A.eyebrow)}</span><h1 style="font-size:clamp(34px,5vw,54px)">${esc(A.title)}</h1>${paras}
+  return `<div class="wrap"><div class="about"><div style="display:grid;gap:16px;align-content:start">${C.images.about === "none" ? "" : C.images.about ? `<img src="${esc(siteImg(C.images.about))}" alt="${esc(C.brand.name)}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px">` : `<img src="${esc(C.brand.logo ? media(C.brand.logo) : "/assets/img/logo-full.webp")}" alt="${esc(C.brand.name)} лого" width="132" height="132" style="width:132px;height:132px;object-fit:contain">`}<span class="eyebrow">${esc(A.eyebrow)}</span><h1 style="font-size:clamp(34px,5vw,54px)">${esc(A.title)}</h1>${paras}
     ${A.facts.length ? `<div class="facts">${A.facts.map((f) => `<div class="kpi"><b>${esc(f.value)}</b><span>${esc(f.label)}</span></div>`).join("")}</div>` : ""}
     ${team.length ? `<h2 style="font-size:26px;margin-top:10px">${esc(A.team_title)}</h2><div class="team">${team.map((m) => `<figure class="member"><img src="${esc(m.photo ? media(m.photo) : "/assets/img/mark.webp")}" alt="${esc(m.name)}" loading="lazy" width="160" height="160"><figcaption><b>${esc(m.name)}</b>${m.role ? `<span>${esc(m.role)}</span>` : ""}</figcaption></figure>`).join("")}</div>` : ""}</div>
     <div style="display:grid;gap:16px;align-content:start"><div class="panel contact"><h2 style="font-size:24px">Холбоо барих</h2><dl><dt>Хаяг</dt><dd>${esc(A.address)}<a class="copy" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQ)}" target="_blank" rel="noopener">Газрын зураг</a></dd><dt>Утас</dt><dd><span class="num">${esc(A.phone)}</span><button class="copy" data-copy="${esc(digits)}">Хуулах</button></dd><dt>Имэйл</dt><dd>${esc(A.email)}<button class="copy" data-copy="${esc(A.email)}">Хуулах</button></dd>${Object.entries(C.social).filter(([, u]) => u).map(([k, u]) => `<dt>${esc({ facebook: "Facebook", youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" }[k] ?? k)}</dt><dd><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--teal)">${esc(u.replace(/^https?:\/\/(www\.)?/, ""))}</a></dd>`).join("")}</dl>${mapQ ? `<iframe class="map" title="Байршил: ${esc(mapQ)}" src="${esc(mapUrl)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>` : ""}</div>
