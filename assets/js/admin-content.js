@@ -1,10 +1,10 @@
 // Админ → «Сайтын агуулга»: every image and text a visitor sees (except articles), organised by page.
 // Sections on the left, one Save in the top bar, unsaved-changes guard, image picker + library, version history.
-import { $, $$, esc, toast, slugify, dateMn, after, overlay, copy } from "./util.js?v=1796153657";
-import { fn, media, sb } from "./api.js?v=1796153657";
-import { go } from "./main.js?v=1796153657";
-import { C, DEFAULT, setContent, applyChrome } from "./content.js?v=1796153657";
-import { uploadAsset } from "./admin.js?v=1796153657";
+import { $, $$, esc, toast, slugify, dateMn, after, overlay, copy } from "./util.js?v=1796216511";
+import { fn, media, sb } from "./api.js?v=1796216511";
+import { go } from "./main.js?v=1796216511";
+import { C, DEFAULT, setContent, applyChrome } from "./content.js?v=1796216511";
+import { uploadAsset } from "./admin.js?v=1796216511";
 
 /* ───────── what can be edited ───────── */
 const SITE_IMGS = [
@@ -293,9 +293,11 @@ async function save(value, msg = "Хадгаллаа. Сайт дээр шууд
   return true;
 }
 
-function setDirty(v) {
+function setDirty(v, tries = 0) {
   dirty = v;
-  const st = $("#ceSt"); if (!st) return;
+  const st = $("#ceSt");
+  // the admin shell may insert the top bar just after this view binds
+  if (!st) { if (tries < 40 && $("#contentForm")) setTimeout(() => setDirty(dirty, tries + 1), 50); return; }
   st.classList.toggle("dirty", v);
   st.querySelector("span").textContent = v ? "Хадгалаагүй өөрчлөлттэй" : savedAt && Object.keys(RAW).length ? `Хадгалсан · ${dateMn(savedAt, true)}` : "Анхны бичиг, зургууд харагдаж байна";
   $("#ceSave").disabled = !v; $("#ceUndo").disabled = !v;

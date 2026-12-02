@@ -1,8 +1,8 @@
 // Baynkhongor.mn — public site: router, chrome, news views. Photo marketplace, studio and admin load on demand.
-import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796153657";
-import { sb, media, rpc, cart } from "./api.js?v=1796153657";
-import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796153657";
-import { initTracking, pageView } from "./track.js?v=1796153657";
+import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796216511";
+import { sb, media, rpc, cart } from "./api.js?v=1796216511";
+import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796216511";
+import { initTracking, pageView } from "./track.js?v=1796216511";
 
 const app = $("#app");
 const NAV = () => [["/", C.nav.home], ["/medee", C.nav.news], ["/video", C.nav.video], ["/zurag", C.nav.photos]];
@@ -54,9 +54,9 @@ export async function render() {
     else if ((m = p.match(/^\/news\/([a-z0-9-]+)$/))) html = await vArticle(m[1]);
     else if (p === "/about") html = vAbout();
     else if (p === "/nuuts") html = vPrivacy();
-    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796153657"); html = await mod.view(p, q); }
-    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796153657"); html = await mod.view(p, q); }
-    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796153657"); html = await mod.view(p, q); }
+    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796216511"); html = await mod.view(p, q); }
+    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796216511"); html = await mod.view(p, q); }
+    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796216511"); html = await mod.view(p, q); }
     else html = v404();
   } catch (e) {
     console.error(e);

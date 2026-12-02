@@ -1,9 +1,9 @@
 // Хонгор Зураг: events, gallery, selfie / bib search, cart, checkout (QPay or bank transfer), Миний зургууд.
-import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796153657";
-import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796153657";
-import { go, setMeta } from "./main.js?v=1796153657";
-import { C } from "./content.js?v=1796153657";
-import { track } from "./track.js?v=1796153657";
+import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796216511";
+import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796216511";
+import { go, setMeta } from "./main.js?v=1796216511";
+import { C } from "./content.js?v=1796216511";
+import { track } from "./track.js?v=1796216511";
 const trackAdd = (id) => track("AddToCart", { content_ids: [String(id)], content_type: "product", currency: "MNT" });
 
 const ZLOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="var(--amber)"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#2B1B00" stroke-width="2.4"/><path d="M15 1.5v7M28.5 15h-7M15 28.5v-7M1.5 15h7" stroke="#2B1B00" stroke-width="2.4"/></svg>';
@@ -109,8 +109,14 @@ function searchBlock() {
   return tabs + `<div class="sf" id="faceRow"><div class="scan" id="scanBox" hidden><img id="selfiePrev" alt="Таны selfie"></div>
       <div style="display:grid;gap:10px;flex:1;min-width:240px">
         <label class="consent"><input type="checkbox" id="consent"><span>${esc(C.photos.consent)} <a href="/nuuts" style="text-decoration:underline">Нууцлал</a></span></label>
+        <ul class="stips" aria-label="Selfie авах зөвлөгөө">${[
+          ['<path d="M4 15c0-4 3.6-7 8-7s8 3 8 7"/><path d="M2 15h20"/><path d="M5 5l14 14"/>', "Малгай, нарны шил, маскаа авна"],
+          ['<circle cx="12" cy="10" r="5"/><path d="M5 21c1-4 4-6 7-6s6 2 7 6"/>', "Нүүрээ урдаас, ойроос"],
+          ['<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>', "Гэрэлтэй газар"],
+          ['<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', "Зурагт ганцаараа"],
+        ].map(([d, t]) => `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${d}</svg>${t}</li>`).join("")}</ul>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn amb" id="camBtn" type="button">Камераар selfie авах</button><label class="btn out" for="selfieFile" style="cursor:pointer">Зураг сонгох</label><input type="file" id="selfieFile" accept="image/*" hidden></div>
-        <span class="meta" id="faceMsg">Нүүрээ тод, гэрэлтэй газар авбал илүү сайн олно.</span></div></div>`;
+        <span class="meta" id="faceMsg">Эвентэд малгай, нарны шилтэй байсан ч selfie-ээ нүүр ил, урдаас авбал илүү сайн олно.</span></div></div>`;
 }
 function phChips() {
   const L = E.ev.photographer_list ?? [];
@@ -232,7 +238,7 @@ async function faceSearch(blob, cfg) {
   try {
     let found;
     if (cfg.face_engine === "browser") {
-      const { descriptorOf } = await import("./face.js?v=1796153657");
+      const { descriptorOf } = await import("./face.js?v=1796216511");
       const d = await descriptorOf(canvas);
       if (!d) throw new ApiError("no_face", "Зурган дээр царай олдсонгүй. Нүүрээ тод авна уу.");
       const hits = await rpc("match_faces", { p_event: E.ev.id, p_query: Array.from(d), p_threshold: 0.45 });
@@ -245,7 +251,8 @@ async function faceSearch(blob, cfg) {
     }
     E.filter = found;
     E.label = found.length ? `Таны царайтай ${found.length} зураг олдлоо` : "Таны царайтай зураг олдсонгүй";
-    msg.textContent = found.length ? "Олдсон зургуудаа сагсанд нэмээрэй." : "Өөр өнцгөөс, гэрэлтэй газар дахин авч үзээрэй.";
+    if (found.length) msg.textContent = "Олдсон зургуудаа сагсанд нэмээрэй. Дутуу байвал өөр selfie-ээр дахин хайж эсвэл бүх зургаас хараарай.";
+    else msg.innerHTML = `Олдсонгүй. Малгай, нарны шилгүй, урдаас гэрэлтэй газар дахин авч үзээрэй.${E.ev.has_bibs ? " Эсвэл <b>бибийн дугаараар</b> хайгаарай." : ""} Доороос бүх зургийг гүйлгэж ч олж болно.`;
     refreshGallery();
     $("#resbar").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
