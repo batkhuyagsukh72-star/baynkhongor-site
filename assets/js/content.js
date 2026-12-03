@@ -1,7 +1,7 @@
 // Site content edited from Админ → «Сайтын агуулга». Defaults below are used until the admin saves,
 // and for any field left empty, so the site never shows blanks.
-import { sb, media } from "./api.js?v=1796283655";
-import { $, esc, TOPICS, SOUMS } from "./util.js?v=1796283655";
+import { sb, media } from "./api.js?v=1796287588";
+import { $, esc, TOPICS, SOUMS } from "./util.js?v=1796287588";
 
 export const DEFAULT = {
   brand: { name: "Baynkhongor.mn", tagline: "Баянхонгорын мэдээ, мэдээлэл", logo: "" },

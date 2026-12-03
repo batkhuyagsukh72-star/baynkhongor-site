@@ -1,9 +1,9 @@
 // Хонгор Зураг: events, gallery, selfie / bib search, cart, checkout (QPay or bank transfer), Миний зургууд.
-import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796283655";
-import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796283655";
-import { go, setMeta } from "./main.js?v=1796283655";
-import { C } from "./content.js?v=1796283655";
-import { track } from "./track.js?v=1796283655";
+import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796287588";
+import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796287588";
+import { go, setMeta } from "./main.js?v=1796287588";
+import { C } from "./content.js?v=1796287588";
+import { track } from "./track.js?v=1796287588";
 const trackAdd = (id) => track("AddToCart", { content_ids: [String(id)], content_type: "product", currency: "MNT" });
 
 const ZLOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="var(--amber)"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#2B1B00" stroke-width="2.4"/><path d="M15 1.5v7M28.5 15h-7M15 28.5v-7M1.5 15h7" stroke="#2B1B00" stroke-width="2.4"/></svg>';
@@ -78,7 +78,7 @@ async function vEvent(slug, q) {
   return zhead("") + `<div class="wrap"><div class="ehero"><div class="cv"><img src="${esc(cover)}" alt="${esc(ev.name)}"></div><div class="einfo"><a href="/zurag" class="meta" style="font-weight:700">← Бүх эвент</a><span class="pill amb">${esc(ev.category)}</span><h1>${esc(ev.name)}</h1><span class="meta"><span class="num">${dateMn(ev.event_date)}</span>${ev.place ? `·<span>${esc(ev.place)}</span>` : ""}</span>
     <div class="counts num" style="display:flex;gap:14px;font-weight:800;flex-wrap:wrap"><span>${num(ev.photo_count)} зураг</span>${ev.video_count ? `<span>${num(ev.video_count)} видео</span>` : ""}${ph ? `<span style="color:var(--muted)">Зурагчин: ${esc(ev.photographers.join(", "))}</span>` : ""}</div>
     ${ev.is_free ? `<div class="free-box"><b>Бүх зураг үнэгүй</b><span>${esc(ev.free_note || "Зохион байгуулагч бүх зургийн төлбөрийг төлсөн.")} Зургаа олоод «Татах» дарж бүрэн чанараар нь аваарай.</span></div>` : `<div class="prices"><div class="price"><b class="num">${fmt(ev.price_photo)}</b><span>1 зураг</span></div><div class="price"><b class="num">${fmt(ev.price_photo3)}</b><span>3+ зураг тус бүр</span></div><div class="price"><b class="num">${fmt(ev.price_photo10)}</b><span>10+ зураг тус бүр</span></div></div>
-    <p class="meta">${ev.video_count ? `Видео клип: ${fmt(ev.price_video)} · ` : ""}<a href="/zurag/ugaalga" style="color:var(--teal);font-weight:700">А5 угаалгах: ${fmt(ev.price_print_a5 ?? 10000)}</a> (файл дагалдана)</p>`}</div></div>
+    <p class="meta">${ev.video_count ? `Видео клип: ${fmt(ev.price_video)} · ` : ""}<a href="/zurag/ugaalga" style="color:var(--teal);font-weight:700">А5 угаалгах: ${fmt(ev.price_print_a5 ?? 10000)}</a> (файл дагалдана)</p>${ev.print_note ? `<p class="print-note">${esc(ev.print_note)}</p>` : ""}`}</div></div>
     <div class="search" id="search">${searchBlock()}</div>
     <div class="toolbar"><div id="resbar">${resultBar()}</div></div>
     <div id="gal">${gallery()}</div>
@@ -242,7 +242,7 @@ async function faceSearch(blob, cfg) {
   try {
     let found;
     if (cfg.face_engine === "browser") {
-      const { descriptorOf } = await import("./face.js?v=1796283655");
+      const { descriptorOf } = await import("./face.js?v=1796287588");
       const d = await descriptorOf(canvas);
       if (!d) throw new ApiError("no_face", "Зурган дээр царай олдсонгүй. Нүүрээ тод авна уу.");
       const hits = await rpc("match_faces", { p_event: E.ev.id, p_query: Array.from(d), p_threshold: 0.45 });
@@ -297,7 +297,7 @@ function openLb(i) {
     const n = e.target.closest("[data-nav]"); if (n) { k += +n.dataset.nav; redraw(); return; }
     const fl = e.target.closest("[data-lbfree]"); if (fl) { freeDownload([+fl.dataset.lbfree], fl); return; }
     const a = e.target.closest("[data-lbadd]"); if (a) { const on = cart.toggle(+a.dataset.lbadd); if (on) trackAdd(+a.dataset.lbadd); toast(on ? "Сагсанд нэмэгдлээ" : "Сагснаас хасагдлаа"); redraw(); return; }
-    const pr = e.target.closest("[data-lbprint]"); if (pr) { const id = +pr.dataset.lbprint, on = !cart.isPrint(id); cart.setPrint(id, on); toast(on ? "А5 угаалгахаар сагсанд нэмэгдлээ (файл дагалдана)" : "Угаалгах сонголт хасагдлаа"); redraw(); return; }
+    const pr = e.target.closest("[data-lbprint]"); if (pr) { const id = +pr.dataset.lbprint, on = !cart.isPrint(id); cart.setPrint(id, on); toast(on ? `А5 угаалгахаар сагсанд нэмэгдлээ (файл дагалдана).${E.ev?.print_note ? " " + E.ev.print_note : ""}` : "Угаалгах сонголт хасагдлаа", on && E.ev?.print_note ? 4500 : undefined); redraw(); return; }
     const r = e.target.closest("[data-remove]"); if (r) { o.close(); removalForm(+r.dataset.remove); }
   });
 }
@@ -325,7 +325,11 @@ async function vCart() {
   const subtotal = quote.reduce((s, x) => s + x.base_price, 0), total = quote.reduce((s, x) => s + x.unit_price, 0);
   const manual = cfg.manual_payment?.enabled;
   const nPrint = quote.filter((x) => x.print_size).length;
-  after(() => bindCart(total, nPrint));
+  // Seat delivery when every print comes from an event whose organisers bring prints to the seat (events.print_note).
+  const printItems = items.filter((m) => qmap.get(m.id)?.print_size);
+  const notes = [...new Set(printItems.map((m) => m.print_note).filter(Boolean))];
+  const toSeat = nPrint > 0 && printItems.every((m) => m.print_note);
+  after(() => bindCart(total, nPrint, toSeat));
   return zhead("cart") + `<div class="wrap"><div class="two"><div class="panel"><h1 style="font-size:32px">Сагс <span class="meta num">${items.length} файл</span></h1>
     ${items.map((m) => `<div class="citem"><div class="th"><img src="${esc(media(m.thumb_key))}" alt=""></div><div style="min-width:0"><b>${esc(m.event_name)}</b><div class="meta">${m.kind === "video" ? "Видео клип" : qmap.get(m.id)?.print_size ? "А5 угаалгах + файл" : "Файл"} · <span class="num">${fmt(qmap.get(m.id)?.unit_price ?? 0)}</span></div>${m.kind === "photo" ? `<label class="check" style="font-size:13px;margin-top:4px"><input type="checkbox" data-print="${m.id}" ${qmap.get(m.id)?.print_size ? "checked" : ""}> А5 угаалгах</label>` : ""}</div><button class="btn out sm" data-rm="${m.id}">Хасах</button></div>`).join("")}
     ${gone.length ? `<p class="note">${gone.length} файл зарагдахаа больсон тул сагснаас хасагдлаа.</p>` : ""}</div>
@@ -333,9 +337,15 @@ async function vCart() {
       <div class="sum"><span>${[items.length - nPrint ? `${items.length - nPrint} файл` : "", nPrint ? `${nPrint} А5 угаалгах` : ""].filter(Boolean).join(" · ")}</span><b class="num">${fmt(subtotal)}</b></div>
       ${subtotal > total ? `<div class="sum" style="color:var(--ok)"><span>Олон зургийн хямдрал</span><b class="num">−${fmt(subtotal - total)}</b></div>` : items.length > nPrint ? `<div class="note">3 ба түүнээс дээш файл авбал нэг бүр нь хямдарна.</div>` : ""}
       <div class="sum tot"><span>Нийт</span><span class="num">${fmt(total)}</span></div>
-      ${nPrint ? `<fieldset class="paybox" style="border:0;margin:0"><b>Угаалгасан зургаа очиж авна</b>
+      ${nPrint && toSeat ? `<fieldset class="paybox" style="border:0;margin:0"><b>Угаалгасан зургийг танд авчирч өгнө</b>
+        ${notes.map((n) => `<p class="print-note" style="margin:0">${esc(n)}</p>`).join("")}
+        <span class="meta">Файл нь төлбөр төлөгдмөгц «Миний зургууд»-д шууд нээгдэнэ.</span>
+        <div class="field"><label for="rname">Таны нэр</label><input id="rname" class="inp" maxlength="80" required autocomplete="name"></div>
+        <div class="field"><label for="rseat">Суудал / ширээ, байгууллага (заавал биш)</label><input id="rseat" class="inp" maxlength="120" placeholder="Жишээ: 12-р ширээ, Сангийн хэлтэс"></div></fieldset>`
+      : nPrint ? `<fieldset class="paybox" style="border:0;margin:0"><b>Угаалгасан зургаа очиж авна</b>
         <div style="display:grid;gap:2px"><span class="meta">Хаяг, цаг</span><span style="font-weight:700">${esc(C.print.pickup)}</span></div>
         <span class="meta">${esc(C.print.ready_days)} ${esc(C.print.pickup_note)}</span>
+        ${notes.length ? `<span class="meta">${notes.map(esc).join(" ")} (зөвхөн тухайн эвентийн зургийг тусад нь захиалбал)</span>` : ""}
         <span class="meta">Файл нь төлбөр төлөгдмөгц «Миний зургууд»-д шууд нээгдэнэ.</span>
         <div class="field"><label for="rname">Авах хүний нэр</label><input id="rname" class="inp" maxlength="80" required autocomplete="name"></div></fieldset>` : ""}
       <div class="field"><label for="phone">Утасны дугаар ${nPrint ? "(заавал)" : "(өөр төхөөрөмжөөс зургаа сэргээхэд хэрэгтэй)"}</label><input id="phone" class="inp num" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" placeholder="8 оронтой" autocomplete="tel"></div>
@@ -345,7 +355,7 @@ async function vCart() {
       <p class="meta">${esc(C.photos.checkout_note)}</p></form></div></div>`;
 }
 
-function bindCart(total, nPrint) {
+function bindCart(total, nPrint, toSeat) {
   $$("[data-rm]").forEach((b) => b.addEventListener("click", () => { cart.toggle(+b.dataset.rm); go("/sags", { replace: true }); }));
   $$("[data-print]").forEach((b) => b.addEventListener("change", () => { cart.setPrint(+b.dataset.print, b.checked); go("/sags", { replace: true }); }));
   let method = "qpay";
@@ -357,7 +367,7 @@ function bindCart(total, nPrint) {
     const extra = {};
     if (nPrint) {
       extra.recipient_name = $("#rname").value.trim();
-      extra.delivery_method = "pickup";
+      if (toSeat) extra.delivery_address = $("#rseat")?.value.trim() || null;
       if (!extra.recipient_name || phone.length !== 8) return toast("Угаалгах зурагт нэр, утас заавал хэрэгтэй");
     }
     const btns = $$("#payForm button"); btns.forEach((b) => (b.disabled = true));
