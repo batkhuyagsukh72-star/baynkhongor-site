@@ -1,6 +1,6 @@
 // Meta Pixel. Loads only when Админ → Сайтын агуулга → «Хэмжилт» has a Pixel ID. Staff pages are never tracked.
 // Purchase uses the order code as eventID so the server-side (Conversions API) copy is de-duplicated.
-import { C } from "./content.js?v=1796282845";
+import { C } from "./content.js?v=1796283655";
 
 let ready = false;
 const staffPage = (p) => /^\/(admin|studio)(\/|$)/.test(p);

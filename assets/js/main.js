@@ -1,8 +1,8 @@
 // Baynkhongor.mn — public site: router, chrome, news views. Photo marketplace, studio and admin load on demand.
-import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796282845";
-import { sb, media, rpc, cart } from "./api.js?v=1796282845";
-import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796282845";
-import { initTracking, pageView } from "./track.js?v=1796282845";
+import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796283655";
+import { sb, media, rpc, cart } from "./api.js?v=1796283655";
+import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796283655";
+import { initTracking, pageView } from "./track.js?v=1796283655";
 
 const app = $("#app");
 const NAV = () => [["/", C.nav.home], ["/medee", C.nav.news], ["/video", C.nav.video], ["/zurag", C.nav.photos]];
@@ -54,9 +54,9 @@ export async function render() {
     else if ((m = p.match(/^\/news\/([a-z0-9-]+)$/))) html = await vArticle(m[1]);
     else if (p === "/about") html = vAbout();
     else if (p === "/nuuts") html = vPrivacy();
-    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796282845"); html = await mod.view(p, q); }
-    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796282845"); html = await mod.view(p, q); }
-    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796282845"); html = await mod.view(p, q); }
+    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796283655"); html = await mod.view(p, q); }
+    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796283655"); html = await mod.view(p, q); }
+    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796283655"); html = await mod.view(p, q); }
     else html = v404();
   } catch (e) {
     console.error(e);
@@ -115,7 +115,7 @@ async function vHome() {
     sb.from("articles").select(ART_COLS).eq("status", "published").order("published_at", { ascending: false }).limit(30),
     sb.from("local_events").select("*").gte("starts_on", first).lt("starts_on", next).order("starts_on").limit(7),
     sb.from("articles").select("slug, title").eq("status", "published").gte("published_at", week).order("views", { ascending: false }).limit(5),
-    sb.from("events").select("slug, name, event_date, photo_count, cover:cover_media_id(thumb_key, preview_key)").eq("status", "published").eq("is_private", false).order("event_date", { ascending: false }).limit(3),
+    sb.from("events").select("slug, name, event_date, photo_count, is_free, cover:cover_media_id(thumb_key, preview_key)").eq("status", "published").eq("is_private", false).order("event_date", { ascending: false }).limit(8),
     ads(),
   ]);
   const A = arts ?? [];
@@ -145,12 +145,14 @@ async function vHome() {
   h += `<section class="soum"><div class="in"><div><span class="eyebrow">${esc(C.home.soum_eyebrow)}</span><h2 style="margin-top:6px">${esc(C.home.soum_title)}</h2><p style="color:var(--muted);margin-top:8px;max-width:38ch">${esc(C.home.soum_text)}</p></div><div class="soums">${SOUMS.map((s) => `<a href="/medee?s=${encodeURIComponent(s)}">${esc(s)}</a>`).join("")}</div></div></section></div>`;
   if (vids.length) h += `<div class="vband" style="margin-top:36px"><div class="wrap"><div class="sec-h"><h2>${esc(C.home.video_title)}</h2><a href="/video">Бүх видео →</a></div><div class="rail">${vids.map((n) => `<a class="vcard" href="${href(n)}"><div class="vthumb">${img(videoThumb(n, media), n.title, 'loading="lazy"')}<span class="play">${playIco}Үзэх</span></div><h3>${esc(n.title)}</h3><span class="meta">${ago(n.published_at)}</span></a>`).join("")}</div></div></div>`;
   const ev = evs ?? [];
-  // collage: event covers, repeated when fewer than three events have one yet
-  const covers = ev.filter((e) => e.cover?.preview_key).map((e) => media(e.cover.preview_key));
+  // collage: one cover per event (newest first, at most 4), each opens that event; site images when no event has photos yet
+  const shown = ev.filter((e) => e.cover?.preview_key).slice(0, 4);
   const promo = [C.images.promo1, C.images.promo2, C.images.promo3].map(siteImg).filter(Boolean);
-  const col = (i) => covers.length ? covers[i % covers.length] : promo.length ? promo[i % promo.length] : media("");
+  const collage = shown.length
+    ? `<div class="collage n${shown.length}">${shown.map((e, i) => `<a class="p p${i + 1}" href="/zurag/${esc(e.slug)}" title="${esc(e.name)}" aria-label="${esc(e.name)} — ${e.photo_count} зураг">${img(media(e.cover.preview_key), "", 'loading="lazy"')}<span class="cap"><b>${esc(e.name)}</b><small>${e.photo_count.toLocaleString("en-US")} зураг${e.is_free ? " · үнэгүй" : ""}</small></span></a>`).join("")}</div>`
+    : `<div class="collage n3" aria-hidden="true">${[0, 1, 2].map((i) => `<div class="p p${i + 1}">${img(promo.length ? promo[i % promo.length] : media(""), "")}</div>`).join("")}</div>`;
   h += `<div class="wrap"><section class="block"><div class="zshow"><div><span class="pill" style="background:#1C1200;color:#F2B23A">${esc(C.home.promo_badge)}</span><h2 style="margin-top:14px">${esc(C.home.promo_title)}</h2><p>${esc(C.home.promo_text)}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px">${ev[0] ? `<a class="btn" style="background:#1C1200;color:#fff" href="/zurag/${esc(ev[0].slug)}?face=1">${esc(C.home.promo_btn)}</a>` : ""}<a class="btn" style="background:#fff;color:#1C1200" href="/zurag">${esc(C.home.promo_btn2)}</a></div></div>
-    <div class="collage" aria-hidden="true"><div class="p p1">${img(col(0), "")}</div><div class="p p2">${img(col(1), "")}</div><div class="p p3">${img(col(2), "")}</div>${ev[0] ? `<div class="findcard"><img src="${esc(logoSrc())}" alt=""><div>${esc(ev[0].name)}<small>${ev[0].photo_count.toLocaleString("en-US")} зураг</small></div></div>` : ""}</div></div></section>`;
+    ${collage}</div></section>`;
   const pop = (popular ?? []).length ? popular : A.slice(0, 5);
   h += `<section class="block duo"><div><div class="sec-h"><h2>${esc(C.home.latest_title)}</h2><a href="/medee">Бүгд →</a></div><div class="tl">${A.slice(0, 8).map((n) => `<a href="${href(n)}"><span class="when">${ago(n.published_at)}</span><div style="display:grid;gap:4px">${topicTag(n.topic)}<h3>${esc(n.title)}</h3></div></a>`).join("")}</div></div>
     <div><div class="sec-h"><h2>${esc(C.home.popular_title)}</h2></div><div class="rank">${pop.map((n, i) => `<a href="${href(n)}"><b>${i + 1}</b><h3>${esc(n.title)}</h3></a>`).join("")}</div><div style="margin-top:16px">${ad(slots, "home-side", "300×250")}</div></div></section>`;
