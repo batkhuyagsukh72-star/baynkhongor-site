@@ -1,9 +1,9 @@
 // Хонгор Зураг: events, gallery, selfie / bib search, cart, checkout (QPay or bank transfer), Миний зургууд.
-import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796281115";
-import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796281115";
-import { go, setMeta } from "./main.js?v=1796281115";
-import { C } from "./content.js?v=1796281115";
-import { track } from "./track.js?v=1796281115";
+import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796281639";
+import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796281639";
+import { go, setMeta } from "./main.js?v=1796281639";
+import { C } from "./content.js?v=1796281639";
+import { track } from "./track.js?v=1796281639";
 const trackAdd = (id) => track("AddToCart", { content_ids: [String(id)], content_type: "product", currency: "MNT" });
 
 const ZLOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="var(--amber)"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#2B1B00" stroke-width="2.4"/><path d="M15 1.5v7M28.5 15h-7M15 28.5v-7M1.5 15h7" stroke="#2B1B00" stroke-width="2.4"/></svg>';
@@ -238,7 +238,7 @@ async function faceSearch(blob, cfg) {
   try {
     let found;
     if (cfg.face_engine === "browser") {
-      const { descriptorOf } = await import("./face.js?v=1796281115");
+      const { descriptorOf } = await import("./face.js?v=1796281639");
       const d = await descriptorOf(canvas);
       if (!d) throw new ApiError("no_face", "Зурган дээр царай олдсонгүй. Нүүрээ тод авна уу.");
       const hits = await rpc("match_faces", { p_event: E.ev.id, p_query: Array.from(d), p_threshold: 0.45 });

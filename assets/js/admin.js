@@ -1,11 +1,11 @@
 // Редакцийн самбар: dashboard, articles editor, monthly local events, photo events, orders, staff & payouts,
 // removal requests & tips, settings & ad slots. Every write is also enforced by RLS on the server.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796281115";
-import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796281115";
-import { go, setMeta } from "./main.js?v=1796281115";
-import { loginView, logout } from "./studio.js?v=1796281115";
-import { put } from "./imgproc.js?v=1796281115";
-import { C, logoSrc } from "./content.js?v=1796281115";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796281639";
+import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796281639";
+import { go, setMeta } from "./main.js?v=1796281639";
+import { loginView, logout } from "./studio.js?v=1796281639";
+import { put } from "./imgproc.js?v=1796281639";
+import { C, logoSrc } from "./content.js?v=1796281639";
 
 const I = {
   dash: '<rect x="3" y="3" width="7" height="8" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="15" width="7" height="6" rx="1.6"/>',
@@ -63,7 +63,7 @@ export async function view(p, q) {
   const cur = allowed.find(([k]) => k === tab) ? tab : allowed[0][0];
   if (cur !== tab) { go("/admin" + (allowed[0][0] ? "/" + allowed[0][0] : ""), { replace: true }); return ""; }
   const stats = hasRole(me, "admin") ? await rpc("admin_stats", {}).catch(() => ({})) : {};
-  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796281115")).vContent(...x), ugaalga: vPrints };
+  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796281639")).vContent(...x), ugaalga: vPrints };
   const body = await V[cur](me, q, sub, stats);
   const [, label, , , , hint] = TABS.find(([k]) => k === cur);
   const title = cur === "medee" && sub ? (sub === "new" ? "Шинэ мэдээ" : "Мэдээ засах") : label;
@@ -90,14 +90,14 @@ export async function view(p, q) {
   const initials = (me.display_name || me.email).trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const acts = cur === "medee" && !sub && hasRole(me, "journalist") ? `<a class="btn pri sm" href="/admin/medee/new">${ic("plus")}<span class="lbl">Шинэ мэдээ</span></a>`
     : cur === "eventuud" ? `<a class="btn pri sm" href="/studio#newEvent">${ic("plus")}<span class="lbl">Шинэ эвент</span></a>`
-    : cur === "agulga" ? (await import("./admin-content.js?v=1796281115")).topActions() : "";
+    : cur === "agulga" ? (await import("./admin-content.js?v=1796281639")).topActions() : "";
   return `<div class="adm">
     <aside class="adm-side" id="admSide" aria-label="Самбарын цэс">
       <div class="adm-brand"><img src="${esc(logoSrc())}" alt="" width="36" height="36"><div><b>${esc(C.brand.name)}</b><small>Редакцийн самбар</small></div><button class="adm-x" id="admClose" aria-label="Цэс хаах">${ic("close")}</button></div>
       <nav class="adm-nav">${nav}</nav>
       <div class="adm-user">
         <div class="adm-me"><span class="adm-av" aria-hidden="true">${esc(initials)}</span><div><b>${esc(me.display_name)}</b><small>${esc(me.roles.map((r) => ROLE_MN[r] ?? r).join(" · "))}</small></div></div>
-        <div class="adm-ulinks">${hasRole(me, "photographer") ? `<a href="/studio">${ic("camera")}Зурагчин</a>` : ""}<a href="/" target="_blank" rel="noopener">${ic("ext")}Сайт</a><button id="logoutBtn" type="button">${ic("out")}Гарах</button></div>
+        <div class="adm-ulinks">${hasRole(me, "photographer") ? `<a href="/studio">${ic("camera")}Зурагчин</a>` : ""}<a href="/" target="_blank" rel="noopener">${ic("ext")}Сайт</a><button type="button" class="adm-theme" data-theme-toggle aria-label="Өнгө солих: харанхуй / цайвар"><svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg><svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span class="t-dark">Харанхуй</span><span class="t-light">Цайвар</span></button><button id="logoutBtn" type="button">${ic("out")}Гарах</button></div>
       </div>
     </aside>
     <div class="adm-scrim"></div>
