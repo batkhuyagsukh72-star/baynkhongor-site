@@ -1,3 +1,4 @@
 User-agent: *
 Disallow: /admin
 Disallow: /studio
+Sitemap: https://baynkhongor.mn/sitemap.xml

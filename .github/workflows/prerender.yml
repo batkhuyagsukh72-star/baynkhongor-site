@@ -1,0 +1,33 @@
+name: prerender
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["index.html", "assets/config.js"]
+permissions:
+  contents: write
+concurrency:
+  group: prerender
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-package-lock sanitize-html@2.13.1
+      - run: node .github/scripts/prerender.mjs
+      - name: commit
+        run: |
+          # keep the schedule alive: GitHub pauses scheduled workflows after 60 days without commits
+          if [ -z "$(git log -1 --since='30 days ago' --format=%H)" ]; then date -u > .github/keepalive; fi
+          rm -rf node_modules
+          git add -A news zurag sitemap.xml .github/keepalive 2>/dev/null || true
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git -c user.name="baynkhongor-bot" -c user.email="baynkhongor-bot@users.noreply.github.com" commit -qm "prerender: update share pages"
+          git push -q

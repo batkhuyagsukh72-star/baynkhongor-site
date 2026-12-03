@@ -1,10 +1,10 @@
 // Админ → «Сайтын агуулга»: every image and text a visitor sees (except articles), organised by page.
 // Sections on the left, one Save in the top bar, unsaved-changes guard, image picker + library, version history.
-import { $, $$, esc, toast, slugify, dateMn, after, overlay, copy } from "./util.js?v=1796216511";
-import { fn, media, sb } from "./api.js?v=1796216511";
-import { go } from "./main.js?v=1796216511";
-import { C, DEFAULT, setContent, applyChrome } from "./content.js?v=1796216511";
-import { uploadAsset } from "./admin.js?v=1796216511";
+import { $, $$, esc, toast, slugify, dateMn, after, overlay, copy } from "./util.js?v=1796281115";
+import { fn, media, sb } from "./api.js?v=1796281115";
+import { go } from "./main.js?v=1796281115";
+import { C, DEFAULT, setContent, applyChrome } from "./content.js?v=1796281115";
+import { uploadAsset } from "./admin.js?v=1796281115";
 
 /* ───────── what can be edited ───────── */
 const SITE_IMGS = [
@@ -116,7 +116,8 @@ export async function vContent() {
   RAW = row?.value ?? {}; HIST = hist ?? []; LIB = lib ?? []; savedAt = row?.updated_at; dirty = false;
   setContent(RAW);
   const cur = SECTIONS.some(([id]) => id === tabGet()) ? tabGet() : "zurag";
-  after(bind);
+  after(tryBind);
+  if (!rbound) { rbound = true; document.addEventListener("rendered", tryBind); } // fallback when two renders overlap
   const nav = SECTIONS.map(([id, label, icon], i) => `${i === SECTIONS.length - 2 ? '<span class="ce-sep" aria-hidden="true"></span>' : ""}<button type="button" role="tab" id="t-${id}" aria-controls="s-${id}" aria-selected="${id === cur}" data-tab="${id}">${ico(icon)}<span>${label}</span></button>`).join("");
   const head = (id, title, desc, view, extra = "") => `<header class="ce-hd"><div><h2>${title}</h2><p>${desc}</p></div><div class="ce-hd-a">${extra}${view ? `<a class="btn out sm" href="${view}" target="_blank" rel="noopener">Сайт дээр харах</a>` : ""}</div></header>`;
   const formSecs = SECTIONS.filter(([id]) => id !== "san" && id !== "tuuh").map(([id, , , title, desc, view, groups]) => `<section class="ce-sec" id="s-${id}" role="tabpanel" aria-labelledby="t-${id}" data-sec="${id}"${id === cur ? "" : " hidden"}>${head(id, title, desc, view)}
@@ -135,7 +136,8 @@ export async function vContent() {
 }
 
 /** The top bar of the admin shell shows these while this page is open. */
-export const topActions = () => `<span class="ce-st" id="ceSt" role="status"><i></i><span></span></span><button type="button" class="btn out sm" id="ceUndo" disabled>Болих</button><button type="submit" form="contentForm" class="btn pri sm" id="ceSave" disabled>Хадгалах</button>`;
+const statusText = () => dirty ? "Хадгалаагүй өөрчлөлттэй" : savedAt && Object.keys(RAW).length ? `Хадгалсан · ${dateMn(savedAt, true)}` : "Анхны бичиг, зургууд харагдаж байна";
+export const topActions = () => `<span class="ce-st" id="ceSt" role="status"><i></i><span>${statusText()}</span></span><button type="button" class="btn out sm" id="ceUndo" disabled>Болих</button><button type="submit" form="contentForm" class="btn pri sm" id="ceSave" disabled>Хадгалах</button>`;
 
 /* ───────── field html ───────── */
 function fieldHtml(x) {
@@ -299,7 +301,7 @@ function setDirty(v, tries = 0) {
   // the admin shell may insert the top bar just after this view binds
   if (!st) { if (tries < 40 && $("#contentForm")) setTimeout(() => setDirty(dirty, tries + 1), 50); return; }
   st.classList.toggle("dirty", v);
-  st.querySelector("span").textContent = v ? "Хадгалаагүй өөрчлөлттэй" : savedAt && Object.keys(RAW).length ? `Хадгалсан · ${dateMn(savedAt, true)}` : "Анхны бичиг, зургууд харагдаж байна";
+  st.querySelector("span").textContent = statusText();
   $("#ceSave").disabled = !v; $("#ceUndo").disabled = !v;
   $("#ceSave").classList.toggle("pulse", v);
 }
@@ -332,6 +334,8 @@ function guard() {
 }
 
 /* ───────── bindings ───────── */
+let rbound = false;
+function tryBind() { const f = document.getElementById("contentForm"); if (f && !f.dataset.bound) { f.dataset.bound = "1"; bind(); } }
 function bind() {
   guard();
   const form = $("#contentForm"), root = $(".ce");

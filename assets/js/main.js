@@ -1,8 +1,8 @@
 // Baynkhongor.mn — public site: router, chrome, news views. Photo marketplace, studio and admin load on demand.
-import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796216511";
-import { sb, media, rpc, cart } from "./api.js?v=1796216511";
-import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796216511";
-import { initTracking, pageView } from "./track.js?v=1796216511";
+import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796281115";
+import { sb, media, rpc, cart } from "./api.js?v=1796281115";
+import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796281115";
+import { initTracking, pageView } from "./track.js?v=1796281115";
 
 const app = $("#app");
 const NAV = () => [["/", C.nav.home], ["/medee", C.nav.news], ["/video", C.nav.video], ["/zurag", C.nav.photos]];
@@ -54,9 +54,9 @@ export async function render() {
     else if ((m = p.match(/^\/news\/([a-z0-9-]+)$/))) html = await vArticle(m[1]);
     else if (p === "/about") html = vAbout();
     else if (p === "/nuuts") html = vPrivacy();
-    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796216511"); html = await mod.view(p, q); }
-    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796216511"); html = await mod.view(p, q); }
-    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796216511"); html = await mod.view(p, q); }
+    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796281115"); html = await mod.view(p, q); }
+    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796281115"); html = await mod.view(p, q); }
+    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796281115"); html = await mod.view(p, q); }
     else html = v404();
   } catch (e) {
     console.error(e);
@@ -228,7 +228,7 @@ async function vArticle(slug) {
     $$(".art .body a").forEach((x) => { x.target = "_blank"; x.rel = "noopener"; });
   });
   return `<div class="wrap"><div class="art"><article><div class="meta"><a href="/medee?t=${esc(a.topic)}" class="pill">${esc(TOPICS[a.topic] ?? "Мэдээ")}</a>${a.soum ? `<a href="/medee?s=${encodeURIComponent(a.soum)}" class="pill ghost">${esc(a.soum)}</a>` : ""}${a.status !== "published" ? `<span class="pill amb">${esc(a.status)}</span>` : ""}</div>
-    <h1>${esc(a.title)}</h1>${a.lede ? `<p class="lede">${esc(a.lede)}</p>` : ""}
+    <h1>${esc(a.title)}</h1>${a.lede && a.lede.trim().toLowerCase() !== a.title.trim().toLowerCase() ? `<p class="lede">${esc(a.lede)}</p>` : ""}
     <div class="meta" style="margin-top:12px">Baynkhongor.mn · <time datetime="${esc(a.published_at)}">${dateMn(a.published_at, true)}</time> · ${Number(a.views).toLocaleString("en-US")} уншсан</div>
     ${emb ? `<div class="vembed"><iframe src="${esc(emb)}" title="${esc(a.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" loading="lazy" allowfullscreen></iframe></div>` : a.cover_url ? `<figure>${img(media(a.cover_url), a.cover_caption || a.title)}${a.cover_caption ? `<figcaption>${esc(a.cover_caption)}</figcaption>` : ""}</figure>` : ""}
     <div class="body">${body}</div>

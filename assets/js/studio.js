@@ -1,8 +1,8 @@
 // Зурагчны самбар: e-mail code login, events, bulk upload, own media, revenue report, payout details.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796216511";
-import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796216511";
-import { go, setMeta } from "./main.js?v=1796216511";
-import { prepare, put } from "./imgproc.js?v=1796216511";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796281115";
+import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796281115";
+import { go, setMeta } from "./main.js?v=1796281115";
+import { prepare, put } from "./imgproc.js?v=1796281115";
 
 const CATS = ["Спорт", "Марафон", "Наадам", "Төгсөлт", "Тоглолт", "Сургууль", "Хурим", "Албан ёсны", "Бусад"];
 
@@ -68,6 +68,7 @@ async function vEvents(me) {
   const cfg = await settings();
   const pr = cfg.default_prices ?? { photo: 4000, photo3: 3500, photo10: 3000, video: 5000 };
   after(() => {
+    if (location.hash === "#newEvent") { const f = $("#newEv"); f?.scrollIntoView({ block: "start", behavior: "smooth" }); setTimeout(() => $("#ne1")?.focus(), 300); }
     const f = $("#newEv");
     f.name.addEventListener("input", () => { if (!f.slug.dataset.touched) f.slug.value = slugify(f.name.value) + "-" + new Date().getFullYear(); });
     f.slug.addEventListener("input", () => (f.slug.dataset.touched = 1));
@@ -219,7 +220,7 @@ async function runQueue() {
   try { lock = await navigator.wakeLock?.request("screen"); } catch { /* optional */ }
   const engine = Q.cfg.face_engine === "browser" ? "browser" : "aws";
   let face = null;
-  try { face = await import("./face.js?v=1796216511"); } catch { /* precheck optional */ }
+  try { face = await import("./face.js?v=1796281115"); } catch { /* precheck optional */ }
   try {
     while (true) {
       const batch = Q.rows.filter((r) => r.st === "Хүлээгдэж байна").slice(0, 6);
