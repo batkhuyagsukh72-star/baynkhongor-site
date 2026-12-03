@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["index.html", "assets/config.js"]
+    paths: ["index.html", "assets/config.js", ".github/**"]
 permissions:
   contents: write
 concurrency:
@@ -27,7 +27,7 @@ jobs:
           # keep the schedule alive: GitHub pauses scheduled workflows after 60 days without commits
           if [ -z "$(git log -1 --since='30 days ago' --format=%H)" ]; then date -u > .github/keepalive; fi
           rm -rf node_modules
-          git add -A news zurag sitemap.xml .github/keepalive 2>/dev/null || true
+          git add -A
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git -c user.name="baynkhongor-bot" -c user.email="baynkhongor-bot@users.noreply.github.com" commit -qm "prerender: update share pages"
           git push -q
