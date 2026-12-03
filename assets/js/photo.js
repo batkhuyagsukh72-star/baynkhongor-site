@@ -1,9 +1,9 @@
 // Хонгор Зураг: events, gallery, selfie / bib search, cart, checkout (QPay or bank transfer), Миний зургууд.
-import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796281639";
-import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796281639";
-import { go, setMeta } from "./main.js?v=1796281639";
-import { C } from "./content.js?v=1796281639";
-import { track } from "./track.js?v=1796281639";
+import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796282845";
+import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796282845";
+import { go, setMeta } from "./main.js?v=1796282845";
+import { C } from "./content.js?v=1796282845";
+import { track } from "./track.js?v=1796282845";
 const trackAdd = (id) => track("AddToCart", { content_ids: [String(id)], content_type: "product", currency: "MNT" });
 
 const ZLOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="var(--amber)"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#2B1B00" stroke-width="2.4"/><path d="M15 1.5v7M28.5 15h-7M15 28.5v-7M1.5 15h7" stroke="#2B1B00" stroke-width="2.4"/></svg>';
@@ -38,7 +38,7 @@ export async function view(p, q) {
 async function vEvents(q) {
   setMeta("Эвентийн зургууд", "Баянхонгорын эвент, тэмцээн, баярын зургууд. Selfie-гээрээ зургаа олоорой.");
   const cat = q.get("c") ?? "";
-  let r = sb.from("events").select("id, slug, name, category, event_date, place, photo_count, video_count, has_bibs, cover:cover_media_id(thumb_key, preview_key)")
+  let r = sb.from("events").select("id, slug, name, category, event_date, place, photo_count, video_count, has_bibs, is_free, cover:cover_media_id(thumb_key, preview_key)")
     .eq("status", "published").eq("is_private", false).order("event_date", { ascending: false }).limit(60);
   if (cat) r = r.eq("category", cat);
   const [{ data: evs }, { data: cats }] = await Promise.all([r, sb.from("events").select("category").eq("status", "published").eq("is_private", false).limit(500)]);
@@ -52,7 +52,7 @@ async function vEvents(q) {
 }
 function evCard(e) {
   const cv = e.cover ? media(e.cover.preview_key) : "/assets/img/og-default.jpg";
-  return `<div class="ev"><a class="cv" href="/zurag/${esc(e.slug)}"><img src="${esc(cv)}" alt="${esc(e.name)}" loading="lazy"><span class="pill amb">${esc(e.category)}</span></a><div class="bd"><a href="/zurag/${esc(e.slug)}"><h3>${esc(e.name)}</h3></a><span class="meta"><span class="num">${dateMn(e.event_date)}</span>${e.place ? `·<span>${esc(e.place)}</span>` : ""}</span><div class="counts num"><span>${num(e.photo_count)} зураг</span>${e.video_count ? `<span style="color:var(--muted)">${num(e.video_count)} видео</span>` : ""}</div><div class="acts"><a class="btn pri sm" href="/zurag/${esc(e.slug)}">Зураг үзэх</a><a class="btn out sm" href="/zurag/${esc(e.slug)}?face=1">Selfie-гээр хайх</a></div></div></div>`;
+  return `<div class="ev"><a class="cv" href="/zurag/${esc(e.slug)}"><img src="${esc(cv)}" alt="${esc(e.name)}" loading="lazy"><span class="pill amb">${esc(e.category)}</span>${e.is_free ? '<span class="pill free-pill">Үнэгүй</span>' : ""}</a><div class="bd"><a href="/zurag/${esc(e.slug)}"><h3>${esc(e.name)}</h3></a><span class="meta"><span class="num">${dateMn(e.event_date)}</span>${e.place ? `·<span>${esc(e.place)}</span>` : ""}</span><div class="counts num"><span>${num(e.photo_count)} зураг</span>${e.video_count ? `<span style="color:var(--muted)">${num(e.video_count)} видео</span>` : ""}</div><div class="acts"><a class="btn pri sm" href="/zurag/${esc(e.slug)}">Зураг үзэх</a><a class="btn out sm" href="/zurag/${esc(e.slug)}?face=1">Selfie-гээр хайх</a></div></div></div>`;
 }
 
 /* ───────── event page ───────── */
@@ -77,8 +77,8 @@ async function vEvent(slug, q) {
   const ph = (ev.photographers ?? []).length;
   return zhead("") + `<div class="wrap"><div class="ehero"><div class="cv"><img src="${esc(cover)}" alt="${esc(ev.name)}"></div><div class="einfo"><a href="/zurag" class="meta" style="font-weight:700">← Бүх эвент</a><span class="pill amb">${esc(ev.category)}</span><h1>${esc(ev.name)}</h1><span class="meta"><span class="num">${dateMn(ev.event_date)}</span>${ev.place ? `·<span>${esc(ev.place)}</span>` : ""}</span>
     <div class="counts num" style="display:flex;gap:14px;font-weight:800;flex-wrap:wrap"><span>${num(ev.photo_count)} зураг</span>${ev.video_count ? `<span>${num(ev.video_count)} видео</span>` : ""}${ph ? `<span style="color:var(--muted)">Зурагчин: ${esc(ev.photographers.join(", "))}</span>` : ""}</div>
-    <div class="prices"><div class="price"><b class="num">${fmt(ev.price_photo)}</b><span>1 зураг</span></div><div class="price"><b class="num">${fmt(ev.price_photo3)}</b><span>3+ зураг тус бүр</span></div><div class="price"><b class="num">${fmt(ev.price_photo10)}</b><span>10+ зураг тус бүр</span></div></div>
-    <p class="meta">${ev.video_count ? `Видео клип: ${fmt(ev.price_video)} · ` : ""}<a href="/zurag/ugaalga" style="color:var(--teal);font-weight:700">А5 угаалгах: ${fmt(ev.price_print_a5 ?? 10000)}</a> (файл дагалдана)</p></div></div>
+    ${ev.is_free ? `<div class="free-box"><b>Бүх зураг үнэгүй</b><span>${esc(ev.free_note || "Зохион байгуулагч бүх зургийн төлбөрийг төлсөн.")} Зургаа олоод «Татах» дарж бүрэн чанараар нь аваарай.</span></div>` : `<div class="prices"><div class="price"><b class="num">${fmt(ev.price_photo)}</b><span>1 зураг</span></div><div class="price"><b class="num">${fmt(ev.price_photo3)}</b><span>3+ зураг тус бүр</span></div><div class="price"><b class="num">${fmt(ev.price_photo10)}</b><span>10+ зураг тус бүр</span></div></div>
+    <p class="meta">${ev.video_count ? `Видео клип: ${fmt(ev.price_video)} · ` : ""}<a href="/zurag/ugaalga" style="color:var(--teal);font-weight:700">А5 угаалгах: ${fmt(ev.price_print_a5 ?? 10000)}</a> (файл дагалдана)</p>`}</div></div>
     <div class="search" id="search">${searchBlock()}</div>
     <div class="toolbar"><div id="resbar">${resultBar()}</div></div>
     <div id="gal">${gallery()}</div>
@@ -128,11 +128,11 @@ function resultBar() {
     const cur = (E.ev.photographer_list ?? []).find((p) => p.id === E.ph);
     return `<span class="meta">${cur ? `${esc(cur.name)}: ${num(cur.n)} файл` : `${num(E.ev.photo_count + E.ev.video_count)} файл`} · шинэ нь сүүлд</span>${phChips()}`;
   }
-  return `<div class="result">${esc(E.label)}<button class="btn out sm" id="clearF">Бүх зураг харах</button></div>`;
+  return `<div class="result">${esc(E.label)}${E.ev.is_free && E.filter.length ? `<button class="btn amb sm" data-freeall>Олдсон ${E.filter.length > 50 ? "эхний 50" : "бүх"} зургийг татах</button>` : ""}<button class="btn out sm" id="clearF">Бүх зураг харах</button></div>`;
 }
 function tile(m, i, isMe) {
   const sel = cart.has(m.id);
-  return `<div class="tile ${sel ? "sel" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="Зургийг томруулах"><img src="${esc(media(m.thumb_key))}" alt="" loading="lazy" decoding="async">${isMe ? '<span class="me">✓ Та</span>' : ""}${m.kind === "video" ? `<span class="vid"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5l7 4.5-7 4.5z" fill="#fff"/></svg>${m.duration_s ? Math.round(m.duration_s) + "с" : "Видео"}</span>` : ""}<button class="add" data-add="${m.id}">${sel ? "✓ Сагсанд" : "+ Сагс"}</button></div>`;
+  return `<div class="tile ${sel ? "sel" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="Зургийг томруулах"><img src="${esc(media(m.thumb_key))}" alt="" loading="lazy" decoding="async">${isMe ? '<span class="me">✓ Та</span>' : ""}${m.kind === "video" ? `<span class="vid"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5l7 4.5-7 4.5z" fill="#fff"/></svg>${m.duration_s ? Math.round(m.duration_s) + "с" : "Видео"}</span>` : ""}${E.ev?.is_free ? `<button class="add free" data-free="${m.id}">Татах</button>` : `<button class="add" data-add="${m.id}">${sel ? "✓ Сагсанд" : "+ Сагс"}</button>`}</div>`;
 }
 const shown = () => E.filter ?? E.items;
 function gallery() {
@@ -161,6 +161,10 @@ function bindEvent(cfg) {
     }
     const tab = t.closest("[data-tab]");
     if (tab) { E.tab = tab.dataset.tab; $("#search").innerHTML = searchBlock(); bindSearch(cfg); return; }
+    const fa = t.closest("[data-freeall]");
+    if (fa) { freeDownload(E.filter.slice(0, 50).map((m) => m.id), fa); return; }
+    const fr = t.closest("[data-free]");
+    if (fr) { e.stopPropagation(); freeDownload([+fr.dataset.free], fr); return; }
     const add = t.closest("[data-add]");
     if (add) { e.stopPropagation(); const id = +add.dataset.add; const on = cart.toggle(id); if (on) trackAdd(id); add.textContent = on ? "✓ Сагсанд" : "+ Сагс"; add.closest(".tile").classList.toggle("sel", on); return; }
     const tl = t.closest(".tile[data-i]");
@@ -238,7 +242,7 @@ async function faceSearch(blob, cfg) {
   try {
     let found;
     if (cfg.face_engine === "browser") {
-      const { descriptorOf } = await import("./face.js?v=1796281639");
+      const { descriptorOf } = await import("./face.js?v=1796282845");
       const d = await descriptorOf(canvas);
       if (!d) throw new ApiError("no_face", "Зурган дээр царай олдсонгүй. Нүүрээ тод авна уу.");
       const hits = await rpc("match_faces", { p_event: E.ev.id, p_query: Array.from(d), p_threshold: 0.45 });
@@ -262,6 +266,19 @@ async function faceSearch(blob, cfg) {
   }
 }
 
+/** Free events: originals straight from storage, no cart. */
+async function freeDownload(ids, btn) {
+  if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Бэлтгэж байна…"; }
+  try {
+    const r = await fn("free-download", { media_ids: ids, code: E.code });
+    for (const [i, l] of r.links.entries()) {
+      setTimeout(() => { const a = document.createElement("a"); a.href = l.url; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }, i * 900);
+    }
+    toast(r.links.length > 1 ? `${r.links.length} зураг татаж байна. Хөтөч асуувал «Зөвшөөрөх» дарна уу.` : "Зураг татагдаж байна", 4000);
+  } catch (err) { toast(err.message, 4000); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; } }
+}
+
 /* ───────── lightbox ───────── */
 function openLb(i) {
   const list = shown();
@@ -270,7 +287,7 @@ function openLb(i) {
     const m = list[k], sel = cart.has(m.id), price = m.kind === "video" ? E.ev.price_video : E.ev.price_photo;
     return `<div class="lb"><button class="x" data-close aria-label="Хаах">×</button>${k > 0 ? '<button class="nav2 p" data-nav="-1" aria-label="Өмнөх">‹</button>' : ""}${k < list.length - 1 ? '<button class="nav2 n" data-nav="1" aria-label="Дараах">›</button>' : ""}
       <div class="frame"><img src="${esc(media(m.preview_key))}" alt="Эвентийн зураг ${k + 1}"></div>
-      <div class="bar"><div><b>${esc(E.ev.name)}</b><div style="opacity:.75;font-size:13px">${k + 1} / ${list.length}${m.kind === "video" ? " · Видео клип" : ""}</div><button class="linkbtn" data-remove="${m.id}" style="color:#ccc">Устгуулах хүсэлт</button></div><div class="sp"></div><span class="num" style="font-weight:800">${fmt(price)}</span><button class="btn ${sel ? "out" : "amb"}" data-lbadd="${m.id}">${sel ? "Сагснаас хасах" : "Сагсанд нэмэх"}</button>${m.kind === "photo" ? `<button class="btn ${cart.isPrint(m.id) ? "out" : "teal"}" data-lbprint="${m.id}">${cart.isPrint(m.id) ? "Угаалгахгүй" : `А5 угаалгах · ${fmt(E.ev.price_print_a5 ?? 10000)}`}</button>` : ""}</div></div>`;
+      <div class="bar"><div><b>${esc(E.ev.name)}</b><div style="opacity:.75;font-size:13px">${k + 1} / ${list.length}${m.kind === "video" ? " · Видео клип" : ""}</div><button class="linkbtn" data-remove="${m.id}" style="color:#ccc">Устгуулах хүсэлт</button></div><div class="sp"></div>${E.ev.is_free ? `<span class="num" style="font-weight:800">Үнэгүй</span><button class="btn amb" data-lbfree="${m.id}">Бүрэн чанараар татах</button>` : `<span class="num" style="font-weight:800">${fmt(price)}</span><button class="btn ${sel ? "out" : "amb"}" data-lbadd="${m.id}">${sel ? "Сагснаас хасах" : "Сагсанд нэмэх"}</button>`}${m.kind === "photo" && !E.ev.is_free ? `<button class="btn ${cart.isPrint(m.id) ? "out" : "teal"}" data-lbprint="${m.id}">${cart.isPrint(m.id) ? "Угаалгахгүй" : `А5 угаалгах · ${fmt(E.ev.price_print_a5 ?? 10000)}`}</button>` : ""}</div></div>`;
   };
   const o = overlay(html(), { onClose: () => { document.removeEventListener("keydown", key); refreshGallery(); } });
   const redraw = () => { o.innerHTML = html(); };
@@ -278,6 +295,7 @@ function openLb(i) {
   document.addEventListener("keydown", key);
   o.addEventListener("click", (e) => {
     const n = e.target.closest("[data-nav]"); if (n) { k += +n.dataset.nav; redraw(); return; }
+    const fl = e.target.closest("[data-lbfree]"); if (fl) { freeDownload([+fl.dataset.lbfree], fl); return; }
     const a = e.target.closest("[data-lbadd]"); if (a) { const on = cart.toggle(+a.dataset.lbadd); if (on) trackAdd(+a.dataset.lbadd); toast(on ? "Сагсанд нэмэгдлээ" : "Сагснаас хасагдлаа"); redraw(); return; }
     const pr = e.target.closest("[data-lbprint]"); if (pr) { const id = +pr.dataset.lbprint, on = !cart.isPrint(id); cart.setPrint(id, on); toast(on ? "А5 угаалгахаар сагсанд нэмэгдлээ (файл дагалдана)" : "Угаалгах сонголт хасагдлаа"); redraw(); return; }
     const r = e.target.closest("[data-remove]"); if (r) { o.close(); removalForm(+r.dataset.remove); }

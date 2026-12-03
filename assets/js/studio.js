@@ -1,8 +1,8 @@
 // Зурагчны самбар: e-mail code login, events, bulk upload, own media, revenue report, payout details.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796281639";
-import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796281639";
-import { go, setMeta } from "./main.js?v=1796281639";
-import { prepare, put } from "./imgproc.js?v=1796281639";
+import { $, $$, copy, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796282845";
+import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796282845";
+import { go, setMeta } from "./main.js?v=1796282845";
+import { prepare, put } from "./imgproc.js?v=1796282845";
 
 const CATS = ["Спорт", "Марафон", "Наадам", "Төгсөлт", "Тоглолт", "Сургууль", "Хурим", "Албан ёсны", "Бусад"];
 
@@ -59,9 +59,19 @@ export async function view(p, q) {
   return head + `<div class="wrap" style="padding-bottom:40px">${body}</div>`;
 }
 
+/* Free event: an organisation paid, so every photo downloads free. Only admins see / set it (DB trigger enforces). */
+const freeBlock = (me, ev = {}) => me.roles.includes("admin") ? `<label class="check free-chk"><input type="checkbox" name="is_free" ${ev.is_free ? "checked" : ""}> <span><b>Үнэгүй эвент</b> — байгууллага төлсөн, бүх зургийг хүн бүр үнэгүй татна</span></label>
+      <div class="field" ${ev.is_free ? "" : "hidden"}><label>Ивээн тэтгэгч (сайтад харагдана)</label><input name="free_note" class="inp" maxlength="160" placeholder="Зургийг «Хонгор ХХК» ивээн тэтгэв" value="${esc(ev.free_note ?? "")}"></div>` : "";
+function bindFree(f) {
+  if (!f?.is_free) return;
+  const sync = () => { f.free_note.closest(".field").hidden = !f.is_free.checked; const p = f.querySelector("[data-prices]"); if (p) p.hidden = f.is_free.checked; };
+  f.is_free.addEventListener("change", sync); sync();
+}
+const freeRow = (f) => f.is_free ? { is_free: f.is_free.checked, free_note: f.is_free.checked ? f.free_note.value.trim() || null : null } : {};
+
 /* ───────── events ───────── */
 async function vEvents(me) {
-  const { data: all } = await sb.from("events").select("id, slug, name, event_date, place, status, photo_count, video_count, faces_indexed, is_private, created_by").order("event_date", { ascending: false }).limit(300);
+  const { data: all } = await sb.from("events").select("id, slug, name, event_date, place, status, photo_count, video_count, faces_indexed, is_private, is_free, created_by").order("event_date", { ascending: false }).limit(300);
   const { data: asg } = await sb.from("event_photographers").select("event_id").eq("user_id", me.user_id);
   const mineIds = new Set((asg ?? []).map((a) => a.event_id));
   const evs = me.roles.includes("admin") ? all : (all ?? []).filter((e) => e.created_by === me.user_id || mineIds.has(e.id));
@@ -73,13 +83,14 @@ async function vEvents(me) {
     f.name.addEventListener("input", () => { if (!f.slug.dataset.touched) f.slug.value = slugify(f.name.value) + "-" + new Date().getFullYear(); });
     f.slug.addEventListener("input", () => (f.slug.dataset.touched = 1));
     f.is_private.addEventListener("change", () => (f.access_code.closest(".field").hidden = !f.is_private.checked));
+    bindFree(f);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const row = {
         name: f.name.value.trim(), slug: f.slug.value.trim(), category: f.category.value, event_date: f.event_date.value, place: f.place.value.trim() || null,
         has_bibs: f.has_bibs.checked, is_private: f.is_private.checked, access_code: f.is_private.checked ? f.access_code.value.trim() || null : null,
         price_photo: +f.price_photo.value, price_photo3: +f.price_photo3.value, price_photo10: +f.price_photo10.value, price_video: +f.price_video.value,
-        price_print_a5: +f.price_print_a5.value, created_by: me.user_id, status: me.roles.includes("admin") ? "published" : "pending",
+        price_print_a5: +f.price_print_a5.value, created_by: me.user_id, status: me.roles.includes("admin") ? "published" : "pending", ...freeRow(f),
       };
       if (!/^[a-z0-9-]{3,80}$/.test(row.slug)) return toast("Холбоосын нэр зөвхөн латин жижиг үсэг, тоо, зураастай байна");
       const { data, error } = await sb.from("events").insert(row).select("id").single();
@@ -89,7 +100,7 @@ async function vEvents(me) {
       go(`/studio/e/${data.id}`);
     });
   });
-  return `<div class="two" style="padding-top:0"><div class="panel"><h2 style="font-size:24px">Миний эвентүүд</h2>${(evs ?? []).length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Эвент</th><th>Огноо</th><th class="r">Зураг</th><th class="r">Царай</th><th>Төлөв</th></tr></thead><tbody class="num">${evs.map((e) => `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">хувийн</span>' : ""}</td><td>${dateMn(e.event_date)}</td><td class="r">${num(e.photo_count + e.video_count)}</td><td class="r">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="meta">Одоогоор эвент алга. Баруун талаас шинээр үүсгэнэ үү.</p>`}</div>
+  return `<div class="two" style="padding-top:0"><div class="panel"><h2 style="font-size:24px">Миний эвентүүд</h2>${(evs ?? []).length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Эвент</th><th>Огноо</th><th class="r">Зураг</th><th class="r">Царай</th><th>Төлөв</th></tr></thead><tbody class="num">${evs.map((e) => `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">хувийн</span>' : ""}${e.is_free ? ' <span class="pill free-pill">үнэгүй</span>' : ""}</td><td>${dateMn(e.event_date)}</td><td class="r">${num(e.photo_count + e.video_count)}</td><td class="r">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="meta">Одоогоор эвент алга. Баруун талаас шинээр үүсгэнэ үү.</p>`}</div>
     <form class="panel form" id="newEv"><h2 style="font-size:24px">Шинэ эвент</h2>
       <div class="field"><label for="ne1">Нэр</label><input id="ne1" name="name" class="inp" required maxlength="120" placeholder="Хонгорын гүйлт 2026"></div>
       <div class="field"><label for="ne2">Холбоос</label><input id="ne2" name="slug" class="inp" required maxlength="80" pattern="[a-z0-9-]{3,80}" placeholder="khongoriin-guilt-2026"><span class="meta">baynkhongor.mn/zurag/<b>холбоос</b></span></div>
@@ -98,7 +109,8 @@ async function vEvents(me) {
       <label class="check"><input type="checkbox" name="has_bibs"> Бибийн дугаартай (марафон, гүйлт)</label>
       <label class="check"><input type="checkbox" name="is_private"> Хувийн эвент (холбоос + кодтой хүн л үзнэ)</label>
       <div class="field" hidden><label for="ne6">Нэвтрэх код</label><input id="ne6" name="access_code" class="inp" maxlength="30"></div>
-      <div class="row"><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${pr.photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${pr.photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${pr.photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${pr.video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${pr.print_a5 ?? 10000}"></div></div>
+      ${freeBlock(me)}
+      <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${pr.photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${pr.photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${pr.photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${pr.video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${pr.print_a5 ?? 10000}"></div></div>
       <button class="btn pri">Эвент үүсгэх</button></form></div>`;
 }
 
@@ -114,7 +126,7 @@ async function vManage(me, id) {
   return `<p style="margin-bottom:12px"><a href="/studio" class="meta" style="font-weight:700">← Миний эвентүүд</a></p>
     <div class="shead" style="margin-bottom:16px"><div><h2 style="font-size:32px">${esc(ev.name)}</h2><span class="meta">${dateMn(ev.event_date)} · ${esc(ev.place ?? "")} · ${pill(ev.status)} ${ev.status === "published" ? `· <a href="/zurag/${esc(ev.slug)}" style="color:var(--teal);font-weight:700">Нийтийн хуудас →</a>` : ""}</span></div>
     <div class="kpis num" style="grid-template-columns:repeat(3,minmax(0,1fr));min-width:min(100%,420px)"><div class="kpi"><b>${num(ev.photo_count)}</b><span>зураг</span></div><div class="kpi"><b>${num(ev.video_count)}</b><span>видео</span></div><div class="kpi"><b>${num(ev.faces_indexed)}</b><span>царай</span></div></div></div>
-    ${ev.status === "pending" ? `<p class="note" style="margin-bottom:14px">Эвент админы баталгааг хүлээж байна. Зургаа одоо оруулж болно, баталмагц нийтэд харагдана.</p>` : ""}
+    ${visBar(me, ev)}
     ${editForm(me, ev)}
     <div class="panel"><h3 style="font-size:22px">Зураг, видео оруулах</h3>
       <label class="drop" id="drop" for="up"><b style="font-size:16px">Зургаа энд чирж оруулах эсвэл дарж сонгох</b><span style="font-size:13px">JPEG/PNG зураг, MP4/MOV видео · олон файл зэрэг · интернэт тасарвал дахин оруулахад үргэлжилнэ</span></label>
@@ -124,10 +136,39 @@ async function vManage(me, id) {
     <div class="panel" style="margin-top:18px"><div class="shead"><h3 style="font-size:22px">Оруулсан файлууд <span class="meta num">${num(mine.length)}${mine.length === 300 ? "+" : ""}</span></h3><button class="btn out sm" id="retryFailed"${mine.some((m) => m.state === "failed") ? "" : " hidden"}>Алдаатайг дахин боловсруулах</button></div>
       <div class="mgrid" id="mgrid">${mine.map(mcell).join("") || '<p class="meta">Одоогоор файл алга.</p>'}</div></div>`;
 }
+/** Where the event stands on the public site, with the one-click actions to change it. */
+function visBar(me, ev) {
+  const admin = me.roles.includes("admin");
+  const url = `/zurag/${ev.slug}${ev.is_private && ev.access_code ? `?code=${encodeURIComponent(ev.access_code)}` : ""}`;
+  const [cls, title, text] = ev.status === "pending" ? ["wait", "Админы баталгааг хүлээж байна", "Зургаа одоо оруулж болно. Админ «Нийтлэх» дармагц сайт дээр гарна."]
+    : ev.status === "hidden" ? ["off", "Сайтаас нуусан", "Энэ эвент сайт дээр харагдахгүй байна."]
+    : ev.is_private ? ["priv", "Хувийн эвент — зөвхөн холбоос, код мэдэх хүн үзнэ", `Эвентийн жагсаалтад гарахгүй. Холбоосыг кодтой нь хуваалцана${ev.access_code ? ` (код: ${esc(ev.access_code)})` : ""}. Бүх хүнд нээх бол «Нийтэд нээх» дарна.`]
+    : ["on", "Сайт дээр нийтлэгдсэн", "Бүх хүн эвентийн жагсаалтаас олж, зургаа хайж чадна. Шинээр оруулсан зураг боловсруулагдмагц шууд гарна."];
+  const acts = [
+    ev.status === "published" ? `<a class="btn out sm" href="${esc(url)}" target="_blank" rel="noopener">Сайт дээр харах</a>` : "",
+    ev.status === "published" && ev.is_private ? `<button type="button" class="btn out sm" data-vis="copy" data-url="${esc(url)}">Холбоос хуулах</button>` : "",
+    ev.is_private ? `<button type="button" class="btn teal sm" data-vis="public">Нийтэд нээх</button>` : "",
+    admin && ev.status !== "published" ? `<button type="button" class="btn pri sm" data-vis="publish">Сайтад нийтлэх</button>` : "",
+    admin && ev.status === "published" ? `<button type="button" class="btn out sm" data-vis="hide">Сайтаас нуух</button>` : "",
+  ].join("");
+  return `<div class="vis-bar ${cls}" id="visBar"><span class="vis-dot" aria-hidden="true"></span><div class="vis-tx"><b>${title}${ev.is_free ? ' <span class="pill free-pill">үнэгүй эвент</span>' : ""}</b><span>${text}${ev.is_free ? ` Зургууд үнэгүй татагдана${ev.free_note ? ` («${esc(ev.free_note)}»)` : ""}.` : ""}</span></div><div class="vis-acts">${acts}</div></div>`;
+}
 const mcell = (m) => `<div class="mcell ${m.state === "hidden" ? "hid" : ""}" data-mid="${m.id}" data-tk="${esc(m.thumb_key ?? "")}">${m.thumb_key && m.thumb_key !== "pending" && m.state !== "uploading" ? `<img src="${esc(media(m.thumb_key))}" alt="" loading="lazy">` : ""}<div class="mbar"><span>${m.state === "ready" ? (m.face_count ? m.face_count + " царай" : "") + (m.bibs?.length ? " #" + m.bibs[0] : "") : pill(m.state)}</span>${m.state === "ready" || m.state === "hidden" ? `<span style="display:flex;gap:3px">${m.state === "ready" ? `<button data-cover="${m.id}" title="Эвентийн нүүр зураг болгох">Нүүр</button>` : ""}<button data-hide="${m.id}" data-st="${m.state}">${m.state === "hidden" ? "Харуулах" : "Нуух"}</button></span>` : ""}</div></div>`;
 
 function bindManage(me, ev, cfg) {
   const input = $("#up"), drop = $("#drop");
+  $("#visBar")?.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-vis]"); if (!b) return;
+    const act = b.dataset.vis;
+    if (act === "copy") return copy(location.origin + b.dataset.url);
+    const patch = { public: { is_private: false, access_code: null }, publish: { status: "published" }, hide: { status: "hidden" } }[act];
+    b.disabled = true;
+    const { error } = await sb.from("events").update(patch).eq("id", ev.id);
+    if (error) { b.disabled = false; return toast(error.message, 4000); }
+    fn("publish-page", { kind: "event", id: ev.id }).catch(() => {});
+    toast({ public: "Эвент бүх хүнд нээгдлээ", publish: "Сайтад нийтэллээ", hide: "Сайтаас нууллаа" }[act]);
+    go(location.pathname, { replace: true });
+  });
   input.addEventListener("change", () => { enqueue([...input.files], ev, cfg); input.value = ""; });
   ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.style.borderStyle = "solid"; }));
   ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.style.borderStyle = "dashed"; }));
@@ -153,6 +194,7 @@ function bindManage(me, ev, cfg) {
     try { const r = await fn("process-photo", { media_ids: data.map((d) => d.id) }); toast(`${r.results.filter((x) => x.ok).length} файл бэлэн боллоо`); go(location.pathname, { replace: true }); }
     catch (err) { toast(err.message); }
   });
+  bindFree($("#evEdit"));
   $("#evEdit")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -160,7 +202,7 @@ function bindManage(me, ev, cfg) {
       name: f.name.value.trim(), category: f.category.value, event_date: f.event_date.value, place: f.place.value.trim() || null,
       has_bibs: f.has_bibs.checked, is_private: f.is_private.checked, access_code: f.is_private.checked ? f.access_code.value.trim() || null : null,
       price_photo: +f.price_photo.value, price_photo3: +f.price_photo3.value, price_photo10: +f.price_photo10.value, price_video: +f.price_video.value,
-      price_print_a5: +f.price_print_a5.value,
+      price_print_a5: +f.price_print_a5.value, ...freeRow(f),
     };
     const { error } = await sb.from("events").update(row).eq("id", ev.id);
     if (error) return toast(error.message, 4000);
@@ -188,7 +230,8 @@ function editForm(me, ev) {
     <div class="row"><div class="field"><label>Огноо</label><input name="event_date" type="date" class="inp" required value="${esc(ev.event_date)}"></div><div class="field"><label>Газар</label><input name="place" class="inp" maxlength="120" value="${esc(ev.place ?? "")}"></div></div>
     <label class="check"><input type="checkbox" name="has_bibs" ${ev.has_bibs ? "checked" : ""}> Бибийн дугаартай</label>
     <div class="row"><label class="check"><input type="checkbox" name="is_private" ${ev.is_private ? "checked" : ""}> Хувийн эвент</label><div class="field"><label>Нэвтрэх код</label><input name="access_code" class="inp" maxlength="30" value="${esc(ev.access_code ?? "")}"></div></div>
-    <div class="row"><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${ev.price_photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${ev.price_photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${ev.price_photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${ev.price_video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${ev.price_print_a5 ?? 10000}"></div></div>
+    ${freeBlock(me, ev)}
+    <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${ev.price_photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${ev.price_photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${ev.price_photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${ev.price_video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${ev.price_print_a5 ?? 10000}"></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri">Хадгалах</button>${me.roles.includes("admin") ? '<button type="button" class="btn out" id="evDel" style="color:var(--danger)">Эвентийг устгах</button>' : ""}</div>
     <p class="meta">Холбоос (${esc(ev.slug)}) хуваалцсан линкүүд эвдрэхгүйн тулд өөрчлөгдөхгүй.</p></form></details>`;
 }
@@ -220,7 +263,7 @@ async function runQueue() {
   try { lock = await navigator.wakeLock?.request("screen"); } catch { /* optional */ }
   const engine = Q.cfg.face_engine === "browser" ? "browser" : "aws";
   let face = null;
-  try { face = await import("./face.js?v=1796281639"); } catch { /* precheck optional */ }
+  try { face = await import("./face.js?v=1796282845"); } catch { /* precheck optional */ }
   try {
     while (true) {
       const batch = Q.rows.filter((r) => r.st === "Хүлээгдэж байна").slice(0, 6);
@@ -291,7 +334,11 @@ async function runQueue() {
     lock?.release?.();
     renderQueue();
     const n = Q.rows.filter((r) => r.cls === "ok").length;
-    if (n) toast(`${n} файл бэлэн боллоо`);
+    if (n) {
+      const live = Q.ev.status === "published";
+      toast(live ? `${n} зураг сайт дээр гарлаа` : `${n} файл бэлэн боллоо. Эвент нийтлэгдмэгц сайт дээр гарна.`, 4000);
+      if (location.pathname === `/studio/e/${Q.eventId}`) setTimeout(() => go(location.pathname, { replace: true }), 1200);
+    }
   }
 }
 async function retry(f, n) { for (let i = 0; ; i++) { try { return await f(); } catch (e) { if (i >= n - 1) throw e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); } } }

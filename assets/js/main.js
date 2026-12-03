@@ -1,8 +1,8 @@
 // Baynkhongor.mn — public site: router, chrome, news views. Photo marketplace, studio and admin load on demand.
-import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796281639";
-import { sb, media, rpc, cart } from "./api.js?v=1796281639";
-import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796281639";
-import { initTracking, pageView } from "./track.js?v=1796281639";
+import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796282845";
+import { sb, media, rpc, cart } from "./api.js?v=1796282845";
+import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796282845";
+import { initTracking, pageView } from "./track.js?v=1796282845";
 
 const app = $("#app");
 const NAV = () => [["/", C.nav.home], ["/medee", C.nav.news], ["/video", C.nav.video], ["/zurag", C.nav.photos]];
@@ -54,9 +54,9 @@ export async function render() {
     else if ((m = p.match(/^\/news\/([a-z0-9-]+)$/))) html = await vArticle(m[1]);
     else if (p === "/about") html = vAbout();
     else if (p === "/nuuts") html = vPrivacy();
-    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796281639"); html = await mod.view(p, q); }
-    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796281639"); html = await mod.view(p, q); }
-    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796281639"); html = await mod.view(p, q); }
+    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796282845"); html = await mod.view(p, q); }
+    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796282845"); html = await mod.view(p, q); }
+    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796282845"); html = await mod.view(p, q); }
     else html = v404();
   } catch (e) {
     console.error(e);
@@ -138,7 +138,7 @@ async function vHome() {
     <a class="hero-main" href="${href(lead)}">${img(media(lead.cover_url), lead.title, 'fetchpriority="high"')}<div class="tx"><div class="kicker"><span class="pill red">${esc(C.home.featured_label)}</span><span class="pill" style="background:rgba(255,255,255,.18);color:#fff">${esc(TOPICS[lead.topic] ?? "Мэдээ")}</span></div><h1>${esc(lead.title)}</h1>${lead.lede ? `<p>${esc(lead.lede)}</p>` : ""}<span class="meta" style="color:rgba(255,255,255,.78)">${ago(lead.published_at)} · Baynkhongor.mn</span></div></a>
     <div class="onair"><a class="scr" href="${href(loc)}">${img(media(loc.cover_url), loc.title)}<span class="live loc">${esc(TOPICS[loc.topic] ?? "Мэдээ")}</span><span class="now">${esc(loc.title)}</span></a>
     <div class="mev"><span class="eb">${esc(C.home.local_eyebrow)} · ${monthName(mo)}</span><h3>${esc(C.home.local_title)}</h3>${
-      (local ?? []).length ? local.map((e) => { const d = new Date(e.starts_on).getDate(); return `<a class="ev-i${d < today ? " past" : ""}" href="${esc(e.link_url || "/medee?t=oron-nutag")}"><span class="d"><b class="num">${d}</b><small>${mo + 1} сар</small></span><span style="min-width:0"><span class="t">${esc(e.title)}</span><span class="p">${esc([e.place, e.topic].filter(Boolean).join(" · "))}</span></span></a>`; }).join("")
+      (local ?? []).length ? local.map((e) => { const d = new Date(e.starts_on).getDate(); return `<a class="ev-i${d < today ? " past" : ""}" href="${esc(e.link_url || "/medee?t=oron-nutag")}"><span class="d"><b class="num">${d}</b><small>${mo + 1} сар</small></span><span style="min-width:0;flex:1"><span class="t">${esc(e.title)}</span><span class="p">${esc([e.place, e.topic].filter(Boolean).join(" · "))}</span></span>${e.image_url ? `<img class="th" src="${esc(media(e.image_url))}" alt="" loading="lazy" width="52" height="40">` : ""}</a>`; }).join("")
       : `<p style="color:var(--band-muted);font-size:14px;padding:8px 0">${esc(C.home.local_empty)}</p>`
     }<a class="all" href="/medee?t=oron-nutag">${esc(C.home.local_link)}</a></div></div></div>`;
   if (strip.length) h += `<div class="strip4">${strip.map((n) => `<a class="mini" href="${href(n)}"><div class="ph">${img(media(n.cover_url), n.title, 'loading="lazy"')}</div>${topicTag(n.topic)}<h3>${esc(n.title)}</h3><span class="meta">${ago(n.published_at)}</span></a>`).join("")}</div>`;

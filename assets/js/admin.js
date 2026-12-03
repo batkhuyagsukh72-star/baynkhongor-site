@@ -1,11 +1,11 @@
 // Редакцийн самбар: dashboard, articles editor, monthly local events, photo events, orders, staff & payouts,
 // removal requests & tips, settings & ad slots. Every write is also enforced by RLS on the server.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796281639";
-import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796281639";
-import { go, setMeta } from "./main.js?v=1796281639";
-import { loginView, logout } from "./studio.js?v=1796281639";
-import { put } from "./imgproc.js?v=1796281639";
-import { C, logoSrc } from "./content.js?v=1796281639";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796282845";
+import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796282845";
+import { go, setMeta } from "./main.js?v=1796282845";
+import { loginView, logout } from "./studio.js?v=1796282845";
+import { put } from "./imgproc.js?v=1796282845";
+import { C, logoSrc } from "./content.js?v=1796282845";
 
 const I = {
   dash: '<rect x="3" y="3" width="7" height="8" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="15" width="7" height="6" rx="1.6"/>',
@@ -28,6 +28,13 @@ const I = {
   wallet: '<path d="M3 7.5h15.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5H3z"/><path d="M3 7.5L15 4v3.5"/><circle cx="16.5" cy="13.8" r="1.1"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   arrow: '<path d="M9 6l6 6-6 6"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  hide: '<path d="M3 3l18 18"/><path d="M10.6 5.6A10 10 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.2 7.4A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  send: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z"/>',
+  trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
+  img: '<rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 16l-5.5-5.5L5 20"/>',
 };
 const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
 
@@ -63,7 +70,7 @@ export async function view(p, q) {
   const cur = allowed.find(([k]) => k === tab) ? tab : allowed[0][0];
   if (cur !== tab) { go("/admin" + (allowed[0][0] ? "/" + allowed[0][0] : ""), { replace: true }); return ""; }
   const stats = hasRole(me, "admin") ? await rpc("admin_stats", {}).catch(() => ({})) : {};
-  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796281639")).vContent(...x), ugaalga: vPrints };
+  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796282845")).vContent(...x), ugaalga: vPrints };
   const body = await V[cur](me, q, sub, stats);
   const [, label, , , , hint] = TABS.find(([k]) => k === cur);
   const title = cur === "medee" && sub ? (sub === "new" ? "Шинэ мэдээ" : "Мэдээ засах") : label;
@@ -90,7 +97,7 @@ export async function view(p, q) {
   const initials = (me.display_name || me.email).trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const acts = cur === "medee" && !sub && hasRole(me, "journalist") ? `<a class="btn pri sm" href="/admin/medee/new">${ic("plus")}<span class="lbl">Шинэ мэдээ</span></a>`
     : cur === "eventuud" ? `<a class="btn pri sm" href="/studio#newEvent">${ic("plus")}<span class="lbl">Шинэ эвент</span></a>`
-    : cur === "agulga" ? (await import("./admin-content.js?v=1796281639")).topActions() : "";
+    : cur === "agulga" ? (await import("./admin-content.js?v=1796282845")).topActions() : "";
   return `<div class="adm">
     <aside class="adm-side" id="admSide" aria-label="Самбарын цэс">
       <div class="adm-brand"><img src="${esc(logoSrc())}" alt="" width="36" height="36"><div><b>${esc(C.brand.name)}</b><small>Редакцийн самбар</small></div><button class="adm-x" id="admClose" aria-label="Цэс хаах">${ic("close")}</button></div>
@@ -170,14 +177,63 @@ async function vDash(me, q, sub, s = {}) {
 /* ───────── articles ───────── */
 async function vArticles(me, q) {
   const st = q.get("s") ?? "";
-  let r = sb.from("articles").select("id, slug, title, topic, status, published_at, updated_at, views, author:author_id(display_name), featured, breaking").order("updated_at", { ascending: false }).limit(100);
+  const editor = hasRole(me, "editor");
+  const COLS = "id, slug, title, topic, status, published_at, updated_at, views, author_id, cover_url, featured, breaking, author:author_id(display_name)";
+  let r = sb.from("articles").select(COLS).order("updated_at", { ascending: false }).limit(100);
   if (st) r = r.eq("status", st);
   if (q.get("q")) r = r.ilike("title", `%${q.get("q")}%`);
   const { data } = await r;
-  after(() => $("#artSearch")?.addEventListener("submit", (e) => { e.preventDefault(); const v = e.target.q.value.trim(); go(`/admin/medee?${new URLSearchParams({ ...(st ? { s: st } : {}), ...(v ? { q: v } : {}) })}`); }));
+  const rows = new Map((data ?? []).map((a) => [a.id, a]));
+  const live = (a) => a.status === "published" && new Date(a.published_at) <= new Date();
+  const btn = (act, id, icon, label, cls = "") => `<button type="button" class="ab ${cls}" data-a="${act}" data-id="${id}" title="${label}" aria-label="${label}">${ic(icon)}<span>${label}</span></button>`;
+  const row = (a) => {
+    const mine = a.author_id === me.user_id;
+    const acts = [
+      live(a) ? `<a class="ab" href="/news/${esc(a.slug)}" target="_blank" rel="noopener" title="Сайт дээр үзэх" aria-label="Сайт дээр үзэх">${ic("eye")}<span>Үзэх</span></a>` : "",
+      `<a class="ab" href="/admin/medee/${a.id}" title="Засах" aria-label="Засах">${ic("edit")}<span>Засах</span></a>`,
+      editor ? (a.status === "published" ? btn("hide", a.id, "hide", "Нуух") : btn("publish", a.id, "check", a.status === "review" ? "Батлах" : "Нийтлэх", "ok"))
+        : mine && a.status === "draft" ? btn("review", a.id, "send", "Хянуулах", "ok") : "",
+      editor ? btn("feature", a.id, "star", a.featured ? "Онцлохоос хасах" : "Онцлох", a.featured ? "on" : "") : "",
+      editor ? btn("delete", a.id, "trash", "Устгах", "del") : "",
+    ].join("");
+    return `<tr data-row="${a.id}"><td><div class="art-cell">${a.cover_url ? `<img src="${esc(media(a.cover_url))}" alt="" loading="lazy">` : '<span class="noimg"></span>'}<div style="min-width:0"><a href="/admin/medee/${a.id}" class="art-t">${esc(a.title)}</a><div class="meta">${esc(a.author?.display_name ?? "")}${a.featured ? ' · <b style="color:var(--amber-ink)">★ Онцлох</b>' : ""}${a.breaking ? " · Шуурхай" : ""}</div></div></div></td>
+      <td>${esc(TOPICS[a.topic] ?? a.topic)}</td><td>${pill(a.status)}</td><td class="num">${dateMn(a.published_at ?? a.updated_at, true)}</td><td class="r num">${num(a.views)}</td><td><div class="acts-row">${acts}</div></td></tr>`;
+  };
+  after(() => {
+    $("#artSearch")?.addEventListener("submit", (e) => { e.preventDefault(); const v = e.target.q.value.trim(); go(`/admin/medee?${new URLSearchParams({ ...(st ? { s: st } : {}), ...(v ? { q: v } : {}) })}`); });
+    const tbl = $("#artTable"); if (!tbl || tbl.dataset.bound) return; tbl.dataset.bound = "1";
+    tbl.addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-a]"); if (!b) return;
+      const id = +b.dataset.id, a = rows.get(id), act = b.dataset.a, tr = b.closest("tr");
+      if (act === "delete" && b.dataset.confirm !== "1") {
+        b.dataset.confirm = "1"; b.classList.add("armed"); b.querySelector("span").textContent = "Дахин дар";
+        setTimeout(() => { if (b.isConnected) { b.dataset.confirm = ""; b.classList.remove("armed"); b.querySelector("span").textContent = "Устгах"; } }, 3500);
+        return;
+      }
+      b.classList.add("busy");
+      const now = new Date().toISOString();
+      const patch = { publish: { status: "published", published_at: a.published_at ?? now }, hide: { status: "archived" }, review: { status: "review" }, feature: { featured: !a.featured } }[act];
+      if (act === "delete") {
+        await sb.from("articles").update({ status: "archived" }).eq("id", id);
+        fn("publish-page", { kind: "article", id }).catch(() => {});
+        const { error } = await sb.from("articles").delete().eq("id", id);
+        if (error) { b.classList.remove("busy"); return toast(error.message, 4000); }
+        rows.delete(id); tr.classList.add("gone"); setTimeout(() => tr.remove(), 280);
+        return toast("Мэдээ устлаа");
+      }
+      const { data: upd, error } = await sb.from("articles").update(patch).eq("id", id).select(COLS).single();
+      if (error) { b.classList.remove("busy"); return toast(error.message, 4000); }
+      rows.set(id, upd);
+      if (act === "publish" || act === "hide") fn("publish-page", { kind: "article", id }).catch(() => {});
+      toast({ publish: "Нийтэллээ. Facebook-т 10 минутын дараа хуваалцвал зурагтай гарна.", hide: "Сайтаас нуулаа", review: "Хянуулахаар илгээлээ", feature: upd.featured ? "Нүүрэнд онцлох боллоо" : "Онцлохоос хаслаа" }[act], act === "publish" ? 4500 : 2500);
+      if (st && upd.status !== st) { tr.classList.add("gone"); setTimeout(() => tr.remove(), 280); return; }
+      tr.outerHTML = row(upd);
+      const n = $(`#artTable tr[data-row="${id}"]`); n?.classList.add("flash");
+    });
+  });
   return `<div class="shead" style="margin-bottom:14px"><div class="chips">${[["", "Бүгд"], ["draft", "Ноорог"], ["review", "Хянагдаж буй"], ["published", "Нийтлэгдсэн"], ["archived", "Архив"]].map(([k, t]) => `<a class="chip ${st === k ? "on" : ""}" href="/admin/medee${k ? "?s=" + k : ""}">${t}</a>`).join("")}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><form id="artSearch" style="display:flex;gap:6px"><input name="q" class="inp" placeholder="Гарчгаар хайх" value="${esc(q.get("q") ?? "")}" style="width:200px"><button class="btn out sm">Хайх</button></form></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Гарчиг</th><th>Ангилал</th><th>Төлөв</th><th>Огноо</th><th class="r">Уншсан</th></tr></thead><tbody>${(data ?? []).map((a) => `<tr><td><a href="/admin/medee/${a.id}" style="font-weight:800;color:var(--teal)">${esc(a.title)}</a>${a.featured ? ' <span class="pill red">Онцлох</span>' : ""}${a.breaking ? ' <span class="pill">Шуурхай</span>' : ""}<div class="meta">${esc(a.author?.display_name ?? "")}</div></td><td>${esc(TOPICS[a.topic] ?? a.topic)}</td><td>${pill(a.status)}</td><td class="num">${dateMn(a.published_at ?? a.updated_at, true)}</td><td class="r num">${num(a.views)}</td></tr>`).join("") || '<tr><td colspan="5" class="meta">Мэдээ алга</td></tr>'}</tbody></table></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><form id="artSearch" style="display:flex;gap:6px"><input name="q" class="inp" placeholder="Гарчгаар хайх" aria-label="Гарчгаар хайх" value="${esc(q.get("q") ?? "")}" style="width:200px"><button class="btn out sm">Хайх</button></form></div></div>
+    <div class="tbl-wrap art-tbl" id="artTable"><table><thead><tr><th>Гарчиг</th><th>Ангилал</th><th>Төлөв</th><th>Огноо</th><th class="r">Уншсан</th><th class="r">Үйлдэл</th></tr></thead><tbody>${(data ?? []).map(row).join("") || '<tr><td colspan="6" class="meta">Мэдээ алга</td></tr>'}</tbody></table></div>`;
 }
 
 async function resizeToBlob(file, max = 1600, png = false) {
@@ -305,27 +361,41 @@ async function vLocal() {
     $("#leForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const f = e.target;
-      const row = { title: f.title.value.trim(), starts_on: f.starts_on.value, place: f.place.value.trim() || null, topic: f.topic.value.trim() || null, link_url: f.link_url.value.trim() || null };
+      const row = { title: f.title.value.trim(), starts_on: f.starts_on.value, place: f.place.value.trim() || null, topic: f.topic.value.trim() || null, link_url: f.link_url.value.trim() || null, image_url: f.image_url.value || null };
       const { error } = f.eid.value ? await sb.from("local_events").update(row).eq("id", +f.eid.value) : await sb.from("local_events").insert(row);
       if (error) return toast(error.message);
       rerender();
     });
-    $$("[data-del]").forEach((b) => b.addEventListener("click", async () => { await sb.from("local_events").delete().eq("id", +b.dataset.del); rerender(); }));
+    $$("[data-del]").forEach((b) => b.addEventListener("click", async () => {
+      if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Дахин дар"; b.classList.add("armed"); return; }
+      await sb.from("local_events").delete().eq("id", +b.dataset.del); toast("Устлаа"); rerender();
+    }));
+    const setImg = (key) => {
+      const f = $("#leForm"); f.image_url.value = key || "";
+      $("#leImg").innerHTML = key ? `<img src="${esc(media(key))}" alt="">` : `${ic("img")}<span>Зураг нэмэх</span>`;
+      $("#leImgDel").hidden = !key;
+    };
+    $("#leFile").addEventListener("change", async (e) => {
+      const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+      const box = $("#leImg"); box.classList.add("busy");
+      try { setImg(await uploadAsset(file, 1200)); } catch (err) { toast(err.message, 4000); } finally { box.classList.remove("busy"); }
+    });
+    $("#leImgDel").addEventListener("click", () => setImg(""));
     $$("[data-edit]").forEach((b) => b.addEventListener("click", () => {
       const ev = (data ?? []).find((x) => x.id === +b.dataset.edit), f = $("#leForm");
-      f.eid.value = ev.id; f.title.value = ev.title; f.starts_on.value = ev.starts_on; f.place.value = ev.place ?? ""; f.topic.value = ev.topic ?? ""; f.link_url.value = ev.link_url ?? "";
+      f.eid.value = ev.id; f.title.value = ev.title; f.starts_on.value = ev.starts_on; f.place.value = ev.place ?? ""; f.topic.value = ev.topic ?? ""; f.link_url.value = ev.link_url ?? ""; setImg(ev.image_url);
       $("#leTitle").textContent = "Засах"; $("#leBtn").textContent = "Хадгалах"; f.title.focus();
     }));
   });
   return `<div class="two" style="padding-top:0"><div class="panel"><h3 style="font-size:22px">Нүүрний «Энэ сарын онцлох ажил, арга хэмжээ»</h3><p class="meta">Тухайн сарын арга хэмжээ нүүр хуудсанд автоматаар гарна. Өнгөрсөн өдрүүд бүдгэрнэ.</p>
-    <div class="tbl-wrap" style="border:0"><table><thead><tr><th>Өдөр</th><th>Арга хэмжээ</th><th>Газар</th><th></th></tr></thead><tbody>${(data ?? []).map((e) => `<tr><td class="num">${dateMn(e.starts_on)}</td><td><b>${esc(e.title)}</b><div class="meta">${esc(e.topic ?? "")}${e.link_url ? " · холбоостой" : ""}</div></td><td>${esc(e.place ?? "")}</td><td style="white-space:nowrap"><button class="btn out sm" data-edit="${e.id}">Засах</button> <button class="btn out sm" data-del="${e.id}">Устгах</button></td></tr>`).join("") || '<tr><td colspan="4" class="meta">Алга</td></tr>'}</tbody></table></div></div>
-    <form class="panel form" id="leForm"><input type="hidden" name="eid"><h3 style="font-size:22px" id="leTitle">Нэмэх</h3><div class="field"><label>Арга хэмжээ</label><input name="title" class="inp" required maxlength="160"></div><div class="field"><label>Өдөр</label><input name="starts_on" type="date" class="inp" required></div><div class="field"><label>Газар</label><input name="place" class="inp" maxlength="120"></div><div class="field"><label>Төрөл</label><input name="topic" class="inp" maxlength="40" placeholder="Спорт, Нийгэм…"></div><div class="field"><label>Холбоос (мэдээ эсвэл эвент)</label><input name="link_url" class="inp" placeholder="/news/… эсвэл /zurag/…"></div><button class="btn pri" id="leBtn">Нэмэх</button></form></div>`;
+    <div class="tbl-wrap" style="border:0"><table><thead><tr><th>Өдөр</th><th>Арга хэмжээ</th><th>Газар</th><th></th></tr></thead><tbody>${(data ?? []).map((e) => `<tr><td class="num">${dateMn(e.starts_on)}</td><td><div class="art-cell">${e.image_url ? `<img src="${esc(media(e.image_url))}" alt="" loading="lazy">` : '<span class="noimg"></span>'}<div><b>${esc(e.title)}</b><div class="meta">${esc(e.topic ?? "")}${e.link_url ? " · холбоостой" : ""}</div></div></div></td><td>${esc(e.place ?? "")}</td><td style="white-space:nowrap"><button class="btn out sm" data-edit="${e.id}">Засах</button> <button class="btn out sm le-del" data-del="${e.id}">Устгах</button></td></tr>`).join("") || '<tr><td colspan="4" class="meta">Алга</td></tr>'}</tbody></table></div></div>
+    <form class="panel form" id="leForm"><input type="hidden" name="eid"><h3 style="font-size:22px" id="leTitle">Нэмэх</h3><div class="field"><label>Арга хэмжээ</label><input name="title" class="inp" required maxlength="160"></div><div class="field"><label>Өдөр</label><input name="starts_on" type="date" class="inp" required></div><div class="field"><span class="lbl-s">Зураг (заавал биш)</span><input type="hidden" name="image_url"><div style="display:flex;gap:10px;align-items:center"><label class="le-img" id="leImg" for="leFile">${ic("img")}<span>Зураг нэмэх</span></label><input type="file" id="leFile" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="linkbtn" id="leImgDel" hidden>Зураг хасах</button></div></div><div class="field"><label>Газар</label><input name="place" class="inp" maxlength="120"></div><div class="field"><label>Төрөл</label><input name="topic" class="inp" maxlength="40" placeholder="Спорт, Нийгэм…"></div><div class="field"><label>Холбоос (мэдээ эсвэл эвент)</label><input name="link_url" class="inp" placeholder="/news/… эсвэл /zurag/…"></div><button class="btn pri" id="leBtn">Нэмэх</button></form></div>`;
 }
 
 /* ───────── photo events ───────── */
 async function vEvents() {
   const [{ data: evs }, { data: phs }, { data: asg }] = await Promise.all([
-    sb.from("events").select("id, slug, name, event_date, status, photo_count, video_count, faces_indexed, is_private, created_by, creator:created_by(display_name)").order("created_at", { ascending: false }).limit(200),
+    sb.from("events").select("id, slug, name, event_date, status, photo_count, video_count, faces_indexed, is_private, is_free, created_by, creator:created_by(display_name)").order("created_at", { ascending: false }).limit(200),
     sb.from("staff").select("user_id, display_name, roles").eq("active", true),
     sb.from("event_photographers").select("event_id, user_id"),
   ]);
@@ -354,7 +424,7 @@ async function vEvents() {
   if (!(evs ?? []).length) return intro + `<div class="panel" style="text-align:center;padding:40px 18px"><b>Одоогоор эвент алга</b><p class="meta">«Шинэ эвент үүсгэх» дарж нэр, огноо, үнээ оруулаад зургаа хуулна.</p></div>`;
   return intro + `<div class="tbl-wrap"><table><thead><tr><th>Эвент</th><th>Огноо</th><th class="r">Файл</th><th class="r">Царай</th><th>Төлөв</th><th>Зурагчид</th><th></th></tr></thead><tbody>${(evs ?? []).map((e) => {
     const a = (asg ?? []).filter((x) => x.event_id === e.id);
-    return `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">хувийн</span>' : ""}<div class="meta">${esc(e.creator?.display_name ?? "")}</div></td><td class="num">${dateMn(e.event_date)}</td><td class="r num">${num(e.photo_count + e.video_count)}</td><td class="r num">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td>
+    return `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">хувийн</span>' : ""}${e.is_free ? ' <span class="pill free-pill">үнэгүй</span>' : ""}<div class="meta">${esc(e.creator?.display_name ?? "")}</div></td><td class="num">${dateMn(e.event_date)}</td><td class="r num">${num(e.photo_count + e.video_count)}</td><td class="r num">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td>
       <td style="min-width:200px">${a.map((x) => `<span class="chip" style="display:inline-flex;gap:4px;margin:2px">${esc(names[x.user_id] ?? "?")}<button class="linkbtn" data-ev="${e.id}" data-act="unassign" data-uid="${x.user_id}" aria-label="Хасах">×</button></span>`).join("")}<div style="display:flex;gap:4px;margin-top:4px"><select class="inp" id="as-${e.id}" style="padding:4px 6px;font-size:13px"><option value="">+ зурагчин</option>${photographers.filter((p) => p.user_id !== e.created_by && !a.some((x) => x.user_id === p.user_id)).map((p) => `<option value="${p.user_id}">${esc(p.display_name)}</option>`).join("")}</select><button class="btn out sm" data-ev="${e.id}" data-act="assign">Нэмэх</button></div></td>
       <td style="white-space:nowrap">${e.status !== "published" ? `<button class="btn teal sm" data-ev="${e.id}" data-act="publish">Нийтлэх</button>` : `<button class="btn out sm" data-ev="${e.id}" data-act="hide">Нуух</button> <a class="btn out sm" href="/zurag/${esc(e.slug)}">Үзэх</a>`}</td></tr>`;
   }).join("") || '<tr><td colspan="7" class="meta">Эвент алга</td></tr>'}</tbody></table></div>`;
