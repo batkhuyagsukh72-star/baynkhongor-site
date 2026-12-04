@@ -81,8 +81,12 @@ export function youtubeId(u) {
 export function videoEmbed(u) {
   const y = youtubeId(u);
   if (y) return `https://www.youtube-nocookie.com/embed/${y}`;
-  if (/facebook\.com|fb\.watch/.test(u || "")) return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false`;
+  if (/facebook\.com|fb\.watch/.test(u || "")) return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false${isVertical(u) ? "&width=360&height=640" : ""}`;
   return null;
+}
+/** Reels and Shorts are portrait 9:16: shown in a tall frame instead of a cropped 16:9 one. */
+export function isVertical(u) {
+  return /facebook\.com\/(?:[^/?#]+\/)?reels?\/|instagram\.com\/reels?\/|youtube\.com\/shorts\//i.test(u || "");
 }
 export function videoThumb(a, media) {
   if (a.cover_url) return media(a.cover_url);

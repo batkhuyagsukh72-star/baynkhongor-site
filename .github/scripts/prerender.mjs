@@ -35,7 +35,7 @@ function page(m) {
     `<meta property="og:title" content="${esc(m.title)}">`,
     `<meta property="og:description" content="${esc(m.desc)}">`,
     `<meta property="og:url" content="${esc(m.url)}">`,
-    `<meta property="og:image" content="${esc(m.image)}">`,
+    `<meta property="og:image" content="${esc(m.image || `${SITE}/assets/img/og-default.jpg`)}">`,
     `<meta property="og:locale" content="mn_MN">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     m.jsonld ? `<script type="application/ld+json">${JSON.stringify(m.jsonld).replace(/</g, "\\u003c")}</script>` : "",
@@ -55,7 +55,9 @@ function write(rel, html) {
 const now = new Date().toISOString();
 const [arts, evs] = await Promise.all([
   q("articles", `select=slug,title,lede,body,cover_url,cover_caption,published_at,updated_at&status=eq.published&published_at=lte.${now}&order=published_at.desc&limit=3000`),
-  q("events", `select=slug,name,event_date,place,photo_count,cover:cover_media_id(preview_key)&status=eq.published&is_private=eq.false&limit=1000`).catch(() => []),
+  // events_list: published events incl. code-protected ones (those come without a cover)
+  fetch(`${SB}/rest/v1/rpc/events_list`, { method: "POST", headers: { apikey: KEY, authorization: `Bearer ${KEY}`, "content-type": "application/json" }, body: JSON.stringify({ p_limit: 300 }) })
+    .then((r) => (r.ok ? r.json() : [])).catch(() => []),
 ]);
 let changed = 0;
 const keep = { news: new Set(), zurag: new Set() };
@@ -73,8 +75,8 @@ for (const a of arts) {
 for (const e of evs) {
   if (!/^[a-z0-9-]+$/.test(e.slug)) continue;
   keep.zurag.add(e.slug);
-  const desc = `${e.event_date ?? ""} · ${e.place ?? "Баянхонгор"} · ${e.photo_count ?? 0} зураг. Өөрийн зургийг царайгаараа хайж олоорой.`;
-  changed += write(`zurag/${e.slug}/index.html`, page({ title: e.name, desc, image: abs(e.cover?.preview_key), url: `${SITE}/zurag/${e.slug}`, type: "website", body: `<h1>${esc(e.name)}</h1><p>${esc(desc)}</p>` }));
+  const desc = `${e.event_date ?? ""} · ${e.place ?? "Баянхонгор"} · ${e.photo_count ?? 0} зураг. ${e.is_private ? "Кодтой эвент: зохион байгуулагчаас авсан кодоороо нээнэ." : "Өөрийн зургийг царайгаараа хайж олоорой."}`;
+  changed += write(`zurag/${e.slug}/index.html`, page({ title: e.name, desc, image: abs(e.preview_key), url: `${SITE}/zurag/${e.slug}`, type: "website", body: `<h1>${esc(e.name)}</h1><p>${esc(desc)}</p>` }));
 }
 // unpublished / deleted → remove the static copy
 for (const dir of ["news", "zurag"]) {

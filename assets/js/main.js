@@ -1,8 +1,8 @@
 // Baynkhongor.mn — public site: router, chrome, news views. Photo marketplace, studio and admin load on demand.
-import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, store, after, resetAfter, flushAfter } from "./util.js?v=1796287588";
-import { sb, media, rpc, cart } from "./api.js?v=1796287588";
-import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796287588";
-import { initTracking, pageView } from "./track.js?v=1796287588";
+import { $, $$, ago, copy, dateMn, esc, monthName, toast, TOPICS, SOUMS, videoEmbed, videoThumb, isVertical, store, after, resetAfter, flushAfter } from "./util.js?v=1796376350";
+import { sb, media, rpc, cart } from "./api.js?v=1796376350";
+import { C, loadContent, logoSrc, siteImg } from "./content.js?v=1796376350";
+import { initTracking, pageView } from "./track.js?v=1796376350";
 
 const app = $("#app");
 const NAV = () => [["/", C.nav.home], ["/medee", C.nav.news], ["/video", C.nav.video], ["/zurag", C.nav.photos]];
@@ -54,9 +54,9 @@ export async function render() {
     else if ((m = p.match(/^\/news\/([a-z0-9-]+)$/))) html = await vArticle(m[1]);
     else if (p === "/about") html = vAbout();
     else if (p === "/nuuts") html = vPrivacy();
-    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796287588"); html = await mod.view(p, q); }
-    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796287588"); html = await mod.view(p, q); }
-    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796287588"); html = await mod.view(p, q); }
+    else if (/^\/(zurag|sags|minii-zurag)(\/|$)/.test(p)) { const mod = await import("./photo.js?v=1796376350"); html = await mod.view(p, q); }
+    else if (p === "/studio" || p.startsWith("/studio/")) { const mod = await import("./studio.js?v=1796376350"); html = await mod.view(p, q); }
+    else if (p === "/admin" || p.startsWith("/admin/")) { const mod = await import("./admin.js?v=1796376350"); html = await mod.view(p, q); }
     else html = v404();
   } catch (e) {
     console.error(e);
@@ -115,7 +115,7 @@ async function vHome() {
     sb.from("articles").select(ART_COLS).eq("status", "published").order("published_at", { ascending: false }).limit(30),
     sb.from("local_events").select("*").gte("starts_on", first).lt("starts_on", next).order("starts_on").limit(7),
     sb.from("articles").select("slug, title").eq("status", "published").gte("published_at", week).order("views", { ascending: false }).limit(5),
-    sb.from("events").select("slug, name, event_date, photo_count, is_free, cover:cover_media_id(thumb_key, preview_key)").eq("status", "published").eq("is_private", false).order("event_date", { ascending: false }).limit(8),
+    rpc("events_list", { p_limit: 8 }).then((data) => ({ data: (data ?? []).map((e) => ({ ...e, cover: e.preview_key ? { thumb_key: e.thumb_key, preview_key: e.preview_key } : null })) }), () => ({ data: [] })),
     ads(),
   ]);
   const A = arts ?? [];
@@ -146,10 +146,11 @@ async function vHome() {
   if (vids.length) h += `<div class="vband" style="margin-top:36px"><div class="wrap"><div class="sec-h"><h2>${esc(C.home.video_title)}</h2><a href="/video">Бүх видео →</a></div><div class="rail">${vids.map((n) => `<a class="vcard" href="${href(n)}"><div class="vthumb">${img(videoThumb(n, media), n.title, 'loading="lazy"')}<span class="play">${playIco}Үзэх</span></div><h3>${esc(n.title)}</h3><span class="meta">${ago(n.published_at)}</span></a>`).join("")}</div></div></div>`;
   const ev = evs ?? [];
   // collage: one cover per event (newest first, at most 4), each opens that event; site images when no event has photos yet
-  const shown = ev.filter((e) => e.cover?.preview_key).slice(0, 4);
+  const shown = ev.filter((e) => e.cover?.preview_key || e.is_private).slice(0, 4);
+  const lockSvg = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const promo = [C.images.promo1, C.images.promo2, C.images.promo3].map(siteImg).filter(Boolean);
   const collage = shown.length
-    ? `<div class="collage n${shown.length}">${shown.map((e, i) => `<a class="p p${i + 1}" href="/zurag/${esc(e.slug)}" title="${esc(e.name)}" aria-label="${esc(e.name)} — ${e.photo_count} зураг">${img(media(e.cover.preview_key), "", 'loading="lazy"')}<span class="cap"><b>${esc(e.name)}</b><small>${e.photo_count.toLocaleString("en-US")} зураг${e.is_free ? " · үнэгүй" : ""}</small></span></a>`).join("")}</div>`
+    ? `<div class="collage n${shown.length}">${shown.map((e, i) => `<a class="p p${i + 1}" href="/zurag/${esc(e.slug)}" title="${esc(e.name)}" aria-label="${esc(e.name)} — ${e.photo_count} зураг">${e.is_private ? `<span class="lockp">${lockSvg}</span>` : img(media(e.cover.preview_key), "", 'loading="lazy"')}<span class="cap"><b>${esc(e.name)}</b><small>${e.is_private ? "кодтой · " : ""}${e.photo_count.toLocaleString("en-US")} зураг${e.is_free ? " · үнэгүй" : ""}</small></span></a>`).join("")}</div>`
     : `<div class="collage n3" aria-hidden="true">${[0, 1, 2].map((i) => `<div class="p p${i + 1}">${img(promo.length ? promo[i % promo.length] : media(""), "")}</div>`).join("")}</div>`;
   h += `<div class="wrap"><section class="block"><div class="zshow"><div><span class="pill" style="background:#1C1200;color:#F2B23A">${esc(C.home.promo_badge)}</span><h2 style="margin-top:14px">${esc(C.home.promo_title)}</h2><p>${esc(C.home.promo_text)}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px">${ev[0] ? `<a class="btn" style="background:#1C1200;color:#fff" href="/zurag/${esc(ev[0].slug)}?face=1">${esc(C.home.promo_btn)}</a>` : ""}<a class="btn" style="background:#fff;color:#1C1200" href="/zurag">${esc(C.home.promo_btn2)}</a></div></div>
     ${collage}</div></section>`;
@@ -232,7 +233,7 @@ async function vArticle(slug) {
   return `<div class="wrap"><div class="art"><article><div class="meta"><a href="/medee?t=${esc(a.topic)}" class="pill">${esc(TOPICS[a.topic] ?? "Мэдээ")}</a>${a.soum ? `<a href="/medee?s=${encodeURIComponent(a.soum)}" class="pill ghost">${esc(a.soum)}</a>` : ""}${a.status !== "published" ? `<span class="pill amb">${esc(a.status)}</span>` : ""}</div>
     <h1>${esc(a.title)}</h1>${a.lede && a.lede.trim().toLowerCase() !== a.title.trim().toLowerCase() ? `<p class="lede">${esc(a.lede)}</p>` : ""}
     <div class="meta" style="margin-top:12px">Baynkhongor.mn · <time datetime="${esc(a.published_at)}">${dateMn(a.published_at, true)}</time> · ${Number(a.views).toLocaleString("en-US")} уншсан</div>
-    ${emb ? `<div class="vembed"><iframe src="${esc(emb)}" title="${esc(a.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" loading="lazy" allowfullscreen></iframe></div>` : a.cover_url ? `<figure>${img(media(a.cover_url), a.cover_caption || a.title)}${a.cover_caption ? `<figcaption>${esc(a.cover_caption)}</figcaption>` : ""}</figure>` : ""}
+    ${emb ? `<div class="vembed${isVertical(a.video_url) ? " vert" : ""}"><iframe src="${esc(emb)}" title="${esc(a.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" loading="lazy" allowfullscreen></iframe></div>` : a.cover_url ? `<figure>${img(media(a.cover_url), a.cover_caption || a.title)}${a.cover_caption ? `<figcaption>${esc(a.cover_caption)}</figcaption>` : ""}</figure>` : ""}
     <div class="body">${body}</div>
     <div class="share"><a class="btn out sm" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" target="_blank" rel="noopener">Facebook-т хуваалцах</a><button class="btn out sm" id="cpLink">Холбоос хуулах</button></div></article>
     <aside style="display:grid;gap:16px;align-content:start"><div class="sec-h" style="margin:0"><h2 style="font-size:22px">Энэ төрлийн бусад</h2></div>${(more ?? []).map((m, i) => `<a class="row-story" href="${href(m)}" style="grid-template-columns:28px 1fr"><b style="font-family:var(--f-display);font-size:30px;color:var(--teal);line-height:1">${i + 1}</b><h3>${esc(m.title)}</h3></a>`).join("")}${ad(slots, "article-side", "300×600")}</aside></div></div>`;

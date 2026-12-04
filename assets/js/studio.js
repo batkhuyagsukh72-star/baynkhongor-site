@@ -1,8 +1,8 @@
 // Зурагчны самбар: e-mail code login, events, bulk upload, own media, revenue report, payout details.
-import { $, $$, copy, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796287588";
-import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796287588";
-import { go, setMeta } from "./main.js?v=1796287588";
-import { prepare, put } from "./imgproc.js?v=1796287588";
+import { $, $$, copy, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796376350";
+import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796376350";
+import { go, setMeta } from "./main.js?v=1796376350";
+import { prepare, put } from "./imgproc.js?v=1796376350";
 
 const CATS = ["Спорт", "Марафон", "Наадам", "Төгсөлт", "Тоглолт", "Сургууль", "Хурим", "Албан ёсны", "Бусад"];
 
@@ -67,7 +67,7 @@ function bindFree(f) {
   const sync = () => { f.free_note.closest(".field").hidden = !f.is_free.checked; f.querySelectorAll("[data-prices]").forEach((p) => (p.hidden = f.is_free.checked)); };
   f.is_free.addEventListener("change", sync); sync();
 }
-const printNoteField = (ev = {}) => `<div class="field" data-prices><label>Угаалгах зургийн тайлбар (заавал биш)</label><input name="print_note" class="inp" maxlength="200" placeholder="Зургийг угаагаад таны ширээн дээр аваачиж өгнө." value="${esc(ev.print_note ?? "")}"><span class="meta">Бөглөвөл худалдан авагч А5 зургаа очиж авахгүй: суудал, ширээгээ бичээд, та хүргэж өгнө (хурал, ёслол г.м.).</span></div>`;
+const printNoteField = (ev = {}) => `<div class="field" data-prices><label>Угаалгах зургийн тайлбар (заавал биш)</label><input name="print_note" class="inp" maxlength="200" placeholder="Бэлэн болмогц таны ширээн дээр аваачаад өгнө." value="${esc(ev.print_note ?? "")}"><span class="meta">Бөглөвөл худалдан авагч А5 зургаа очиж авахгүй: суудал, ширээгээ бичээд, та хүргэж өгнө (хурал, ёслол г.м.).</span></div>`;
 const freeRow = (f) => f.is_free ? { is_free: f.is_free.checked, free_note: f.is_free.checked ? f.free_note.value.trim() || null : null } : {};
 
 /* ───────── events ───────── */
@@ -101,14 +101,14 @@ async function vEvents(me) {
       go(`/studio/e/${data.id}`);
     });
   });
-  return `<div class="two" style="padding-top:0"><div class="panel"><h2 style="font-size:24px">Миний эвентүүд</h2>${(evs ?? []).length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Эвент</th><th>Огноо</th><th class="r">Зураг</th><th class="r">Царай</th><th>Төлөв</th></tr></thead><tbody class="num">${evs.map((e) => `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">хувийн</span>' : ""}${e.is_free ? ' <span class="pill free-pill">үнэгүй</span>' : ""}</td><td>${dateMn(e.event_date)}</td><td class="r">${num(e.photo_count + e.video_count)}</td><td class="r">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="meta">Одоогоор эвент алга. Баруун талаас шинээр үүсгэнэ үү.</p>`}</div>
+  return `<div class="two" style="padding-top:0"><div class="panel"><h2 style="font-size:24px">Миний эвентүүд</h2>${(evs ?? []).length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Эвент</th><th>Огноо</th><th class="r">Зураг</th><th class="r">Царай</th><th>Төлөв</th></tr></thead><tbody class="num">${evs.map((e) => `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">кодтой</span>' : ""}${e.is_free ? ' <span class="pill free-pill">үнэгүй</span>' : ""}</td><td>${dateMn(e.event_date)}</td><td class="r">${num(e.photo_count + e.video_count)}</td><td class="r">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="meta">Одоогоор эвент алга. Баруун талаас шинээр үүсгэнэ үү.</p>`}</div>
     <form class="panel form" id="newEv"><h2 style="font-size:24px">Шинэ эвент</h2>
       <div class="field"><label for="ne1">Нэр</label><input id="ne1" name="name" class="inp" required maxlength="120" placeholder="Хонгорын гүйлт 2026"></div>
       <div class="field"><label for="ne2">Холбоос</label><input id="ne2" name="slug" class="inp" required maxlength="80" pattern="[a-z0-9-]{3,80}" placeholder="khongoriin-guilt-2026"><span class="meta">baynkhongor.mn/zurag/<b>холбоос</b></span></div>
       <div class="row"><div class="field"><label for="ne3">Төрөл</label><select id="ne3" name="category" class="inp">${CATS.map((c) => `<option>${c}</option>`).join("")}</select></div><div class="field"><label for="ne4">Огноо</label><input id="ne4" name="event_date" type="date" class="inp" required></div></div>
       <div class="field"><label for="ne5">Газар</label><input id="ne5" name="place" class="inp" maxlength="120" placeholder="Аймгийн цэнгэлдэх"></div>
       <label class="check"><input type="checkbox" name="has_bibs"> Бибийн дугаартай (марафон, гүйлт)</label>
-      <label class="check"><input type="checkbox" name="is_private"> Хувийн эвент (холбоос + кодтой хүн л үзнэ)</label>
+      <label class="check"><input type="checkbox" name="is_private"> Кодтой эвент (сайт дээр харагдана, зургийг код мэдэх хүн үзнэ)</label>
       <div class="field" hidden><label for="ne6">Нэвтрэх код</label><input id="ne6" name="access_code" class="inp" maxlength="30"></div>
       ${freeBlock(me)}
       <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${pr.photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${pr.photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${pr.photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${pr.video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${pr.print_a5 ?? 10000}"></div></div>
@@ -145,7 +145,7 @@ function visBar(me, ev) {
   const url = `/zurag/${ev.slug}${ev.is_private && ev.access_code ? `?code=${encodeURIComponent(ev.access_code)}` : ""}`;
   const [cls, title, text] = ev.status === "pending" ? ["wait", "Админы баталгааг хүлээж байна", "Зургаа одоо оруулж болно. Админ «Нийтлэх» дармагц сайт дээр гарна."]
     : ev.status === "hidden" ? ["off", "Сайтаас нуусан", "Энэ эвент сайт дээр харагдахгүй байна."]
-    : ev.is_private ? ["priv", "Хувийн эвент — зөвхөн холбоос, код мэдэх хүн үзнэ", `Эвентийн жагсаалтад гарахгүй. Холбоосыг кодтой нь хуваалцана${ev.access_code ? ` (код: ${esc(ev.access_code)})` : ""}. Бүх хүнд нээх бол «Нийтэд нээх» дарна.`]
+    : ev.is_private ? ["priv", "Кодтой эвент — сайт дээр харагдана, зургийг код мэдэх хүн үзнэ", `Эвентийн жагсаалтад «Кодтой» гэж гарна, нээхэд код асууна${ev.access_code ? ` (код: ${esc(ev.access_code)})` : ""}. Кодтой холбоосоор орсон хүн шууд үзнэ. Бүх хүнд нээх бол «Нийтэд нээх» дарна.`]
     : ["on", "Сайт дээр нийтлэгдсэн", "Бүх хүн эвентийн жагсаалтаас олж, зургаа хайж чадна. Шинээр оруулсан зураг боловсруулагдмагц шууд гарна."];
   const acts = [
     ev.status === "published" ? `<a class="btn out sm" href="${esc(url)}" target="_blank" rel="noopener">Сайт дээр харах</a>` : "",
@@ -155,8 +155,9 @@ function visBar(me, ev) {
     admin && ev.status === "published" ? `<button type="button" class="btn out sm" data-vis="hide">Сайтаас нуух</button>` : "",
     canEdit ? `<button type="button" class="btn out sm" data-vis="code">${ev.is_private && ev.access_code ? "Код солих" : "Кодтой болгох"}</button>` : "",
   ].join("");
-  const code = ev.access_code || String(1000 + Math.floor(Math.random() * 9000));
-  const codeForm = canEdit ? `<form class="vis-code" id="visCode" hidden><div class="field"><label for="visC">Эвентийн код</label><input id="visC" name="c" class="inp num" maxlength="30" required value="${esc(code)}"></div><button class="btn pri sm">${admin && ev.status !== "published" ? "Кодтой нийтлэх" : "Хадгалах"}</button><button type="button" class="btn out sm" data-vis="cancel">Болих</button><span class="meta">Зөвхөн код мэдэх хүн эвентийг үзнэ, эвентийн жагсаалтад гарахгүй. Хадгалмагц кодтой холбоос хуулагдана.</span></form>` : "";
+  // 6 characters without look-alikes (0/O, 1/I): hard to guess, easy to read out at a table
+  const code = ev.access_code || Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join("");
+  const codeForm = canEdit ? `<form class="vis-code" id="visCode" hidden><div class="field"><label for="visC">Эвентийн код</label><input id="visC" name="c" class="inp num" maxlength="30" required value="${esc(code)}"></div><button class="btn pri sm">${admin && ev.status !== "published" ? "Кодтой нийтлэх" : "Хадгалах"}</button><button type="button" class="btn out sm" data-vis="cancel">Болих</button><span class="meta">Эвент сайтын жагсаалтад «Кодтой» гэж харагдаж, нээхэд энэ кодыг асууна. Хадгалмагц кодтой холбоос хуулагдана.</span></form>` : "";
   return `<div class="vis-bar ${cls}" id="visBar"><span class="vis-dot" aria-hidden="true"></span><div class="vis-tx"><b>${title}${ev.is_free ? ' <span class="pill free-pill">үнэгүй эвент</span>' : ""}</b><span>${text}${ev.is_free ? ` Зургууд үнэгүй татагдана${ev.free_note ? ` («${esc(ev.free_note)}»)` : ""}.` : ""}</span></div><div class="vis-acts">${acts}</div>${codeForm}</div>`;
 }
 const mcell = (m) => `<div class="mcell ${m.state === "hidden" ? "hid" : ""}" data-mid="${m.id}" data-tk="${esc(m.thumb_key ?? "")}">${m.thumb_key && m.thumb_key !== "pending" && m.state !== "uploading" ? `<img src="${esc(media(m.thumb_key))}" alt="" loading="lazy">` : ""}<div class="mbar"><span>${m.state === "ready" ? (m.face_count ? m.face_count + " царай" : "") + (m.bibs?.length ? " #" + m.bibs[0] : "") : pill(m.state)}</span>${m.state === "ready" || m.state === "hidden" ? `<span style="display:flex;gap:3px">${m.state === "ready" ? `<button data-cover="${m.id}" title="Эвентийн нүүр зураг болгох">Нүүр</button>` : ""}<button data-hide="${m.id}" data-st="${m.state}">${m.state === "hidden" ? "Харуулах" : "Нуух"}</button></span>` : ""}</div></div>`;
@@ -248,7 +249,7 @@ function editForm(me, ev) {
     <div class="row"><div class="field"><label>Нэр</label><input name="name" class="inp" required maxlength="120" value="${esc(ev.name)}"></div><div class="field"><label>Төрөл</label><select name="category" class="inp">${cats.map((c) => `<option ${c === ev.category ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div></div>
     <div class="row"><div class="field"><label>Огноо</label><input name="event_date" type="date" class="inp" required value="${esc(ev.event_date)}"></div><div class="field"><label>Газар</label><input name="place" class="inp" maxlength="120" value="${esc(ev.place ?? "")}"></div></div>
     <label class="check"><input type="checkbox" name="has_bibs" ${ev.has_bibs ? "checked" : ""}> Бибийн дугаартай</label>
-    <div class="row"><label class="check"><input type="checkbox" name="is_private" ${ev.is_private ? "checked" : ""}> Хувийн эвент</label><div class="field"><label>Нэвтрэх код</label><input name="access_code" class="inp" maxlength="30" value="${esc(ev.access_code ?? "")}"></div></div>
+    <div class="row"><label class="check"><input type="checkbox" name="is_private" ${ev.is_private ? "checked" : ""}> Кодтой эвент</label><div class="field"><label>Нэвтрэх код</label><input name="access_code" class="inp" maxlength="30" value="${esc(ev.access_code ?? "")}"></div></div>
     ${freeBlock(me, ev)}
     <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${ev.price_photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${ev.price_photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${ev.price_photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${ev.price_video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${ev.price_print_a5 ?? 10000}"></div></div>
     ${printNoteField(ev)}
@@ -283,7 +284,7 @@ async function runQueue() {
   try { lock = await navigator.wakeLock?.request("screen"); } catch { /* optional */ }
   const engine = Q.cfg.face_engine === "browser" ? "browser" : "aws";
   let face = null;
-  try { face = await import("./face.js?v=1796287588"); } catch { /* precheck optional */ }
+  try { face = await import("./face.js?v=1796376350"); } catch { /* precheck optional */ }
   try {
     while (true) {
       const batch = Q.rows.filter((r) => r.st === "Хүлээгдэж байна").slice(0, 6);

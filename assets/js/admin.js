@@ -1,11 +1,11 @@
 // Редакцийн самбар: dashboard, articles editor, monthly local events, photo events, orders, staff & payouts,
 // removal requests & tips, settings & ad slots. Every write is also enforced by RLS on the server.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796287588";
-import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796287588";
-import { go, setMeta } from "./main.js?v=1796287588";
-import { loginView, logout } from "./studio.js?v=1796287588";
-import { put } from "./imgproc.js?v=1796287588";
-import { C, logoSrc } from "./content.js?v=1796287588";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796376350";
+import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796376350";
+import { go, setMeta } from "./main.js?v=1796376350";
+import { loginView, logout } from "./studio.js?v=1796376350";
+import { put } from "./imgproc.js?v=1796376350";
+import { C, logoSrc } from "./content.js?v=1796376350";
 
 const I = {
   dash: '<rect x="3" y="3" width="7" height="8" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="15" width="7" height="6" rx="1.6"/>',
@@ -70,7 +70,7 @@ export async function view(p, q) {
   const cur = allowed.find(([k]) => k === tab) ? tab : allowed[0][0];
   if (cur !== tab) { go("/admin" + (allowed[0][0] ? "/" + allowed[0][0] : ""), { replace: true }); return ""; }
   const stats = hasRole(me, "admin") ? await rpc("admin_stats", {}).catch(() => ({})) : {};
-  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796287588")).vContent(...x), ugaalga: vPrints };
+  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796376350")).vContent(...x), ugaalga: vPrints };
   const body = await V[cur](me, q, sub, stats);
   const [, label, , , , hint] = TABS.find(([k]) => k === cur);
   const title = cur === "medee" && sub ? (sub === "new" ? "Шинэ мэдээ" : "Мэдээ засах") : label;
@@ -97,7 +97,7 @@ export async function view(p, q) {
   const initials = (me.display_name || me.email).trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const acts = cur === "medee" && !sub && hasRole(me, "journalist") ? `<a class="btn pri sm" href="/admin/medee/new">${ic("plus")}<span class="lbl">Шинэ мэдээ</span></a>`
     : cur === "eventuud" ? `<a class="btn pri sm" href="/studio#newEvent">${ic("plus")}<span class="lbl">Шинэ эвент</span></a>`
-    : cur === "agulga" ? (await import("./admin-content.js?v=1796287588")).topActions() : "";
+    : cur === "agulga" ? (await import("./admin-content.js?v=1796376350")).topActions() : "";
   return `<div class="adm">
     <aside class="adm-side" id="admSide" aria-label="Самбарын цэс">
       <div class="adm-brand"><img src="${esc(logoSrc())}" alt="" width="36" height="36"><div><b>${esc(C.brand.name)}</b><small>Редакцийн самбар</small></div><button class="adm-x" id="admClose" aria-label="Цэс хаах">${ic("close")}</button></div>
@@ -424,7 +424,7 @@ async function vEvents() {
   if (!(evs ?? []).length) return intro + `<div class="panel" style="text-align:center;padding:40px 18px"><b>Одоогоор эвент алга</b><p class="meta">«Шинэ эвент үүсгэх» дарж нэр, огноо, үнээ оруулаад зургаа хуулна.</p></div>`;
   return intro + `<div class="tbl-wrap"><table><thead><tr><th>Эвент</th><th>Огноо</th><th class="r">Файл</th><th class="r">Царай</th><th>Төлөв</th><th>Зурагчид</th><th></th></tr></thead><tbody>${(evs ?? []).map((e) => {
     const a = (asg ?? []).filter((x) => x.event_id === e.id);
-    return `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">хувийн</span>' : ""}${e.is_free ? ' <span class="pill free-pill">үнэгүй</span>' : ""}<div class="meta">${esc(e.creator?.display_name ?? "")}</div></td><td class="num">${dateMn(e.event_date)}</td><td class="r num">${num(e.photo_count + e.video_count)}</td><td class="r num">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td>
+    return `<tr><td><a href="/studio/e/${e.id}" style="font-weight:800;color:var(--teal)">${esc(e.name)}</a>${e.is_private ? ' <span class="pill ghost">кодтой</span>' : ""}${e.is_free ? ' <span class="pill free-pill">үнэгүй</span>' : ""}<div class="meta">${esc(e.creator?.display_name ?? "")}</div></td><td class="num">${dateMn(e.event_date)}</td><td class="r num">${num(e.photo_count + e.video_count)}</td><td class="r num">${num(e.faces_indexed)}</td><td>${pill(e.status)}</td>
       <td style="min-width:200px">${a.map((x) => `<span class="chip" style="display:inline-flex;gap:4px;margin:2px">${esc(names[x.user_id] ?? "?")}<button class="linkbtn" data-ev="${e.id}" data-act="unassign" data-uid="${x.user_id}" aria-label="Хасах">×</button></span>`).join("")}<div style="display:flex;gap:4px;margin-top:4px"><select class="inp" id="as-${e.id}" style="padding:4px 6px;font-size:13px"><option value="">+ зурагчин</option>${photographers.filter((p) => p.user_id !== e.created_by && !a.some((x) => x.user_id === p.user_id)).map((p) => `<option value="${p.user_id}">${esc(p.display_name)}</option>`).join("")}</select><button class="btn out sm" data-ev="${e.id}" data-act="assign">Нэмэх</button></div></td>
       <td style="white-space:nowrap">${e.status !== "published" ? `<button class="btn teal sm" data-ev="${e.id}" data-act="publish">Нийтлэх</button>` : `<button class="btn out sm" data-ev="${e.id}" data-act="hide">Нуух</button> <a class="btn out sm" href="/zurag/${esc(e.slug)}">Үзэх</a>`}</td></tr>`;
   }).join("") || '<tr><td colspan="7" class="meta">Эвент алга</td></tr>'}</tbody></table></div>`;

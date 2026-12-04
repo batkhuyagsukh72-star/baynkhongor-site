@@ -1,9 +1,9 @@
 // Хонгор Зураг: events, gallery, selfie / bib search, cart, checkout (QPay or bank transfer), Миний зургууд.
-import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796287588";
-import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796287588";
-import { go, setMeta } from "./main.js?v=1796287588";
-import { C } from "./content.js?v=1796287588";
-import { track } from "./track.js?v=1796287588";
+import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796376350";
+import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796376350";
+import { go, setMeta } from "./main.js?v=1796376350";
+import { C } from "./content.js?v=1796376350";
+import { track } from "./track.js?v=1796376350";
 const trackAdd = (id) => track("AddToCart", { content_ids: [String(id)], content_type: "product", currency: "MNT" });
 
 const ZLOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="var(--amber)"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#2B1B00" stroke-width="2.4"/><path d="M15 1.5v7M28.5 15h-7M15 28.5v-7M1.5 15h7" stroke="#2B1B00" stroke-width="2.4"/></svg>';
@@ -38,19 +38,20 @@ export async function view(p, q) {
 async function vEvents(q) {
   setMeta("Эвентийн зургууд", "Баянхонгорын эвент, тэмцээн, баярын зургууд. Selfie-гээрээ зургаа олоорой.");
   const cat = q.get("c") ?? "";
-  let r = sb.from("events").select("id, slug, name, category, event_date, place, photo_count, video_count, has_bibs, is_free, cover:cover_media_id(thumb_key, preview_key)")
-    .eq("status", "published").eq("is_private", false).order("event_date", { ascending: false }).limit(60);
-  if (cat) r = r.eq("category", cat);
-  const [{ data: evs }, { data: cats }] = await Promise.all([r, sb.from("events").select("category").eq("status", "published").eq("is_private", false).limit(500)]);
-  const list = evs ?? [];
-  const allCats = [...new Set((cats ?? []).map((c) => c.category))];
+  // events_list also returns code-protected events (no cover, is_private) so visitors can find them and type the code
+  const all = ((await rpc("events_list", { p_limit: 200 }).catch(() => [])) ?? [])
+    .map((e) => ({ ...e, cover: e.preview_key ? { thumb_key: e.thumb_key, preview_key: e.preview_key } : null }));
+  const list = (cat ? all.filter((e) => e.category === cat) : all).slice(0, 60);
+  const allCats = [...new Set(all.map((c) => c.category))];
   const total = list.reduce((s, e) => s + e.photo_count, 0);
   return zhead("zurag") + `<div class="wrap"><section class="block"><div style="display:grid;gap:10px;margin-bottom:18px"><h1 style="font-size:clamp(32px,4.6vw,50px)">${esc(C.photos.title)}</h1><p style="color:var(--muted);max-width:60ch">${num(total)} зураг, ${list.length} эвент. ${esc(C.photos.intro)}</p></div>
     ${allCats.length > 1 ? `<div class="chips" style="margin-bottom:18px"><a class="chip ${!cat ? "on" : ""}" href="/zurag">Бүгд</a>${allCats.map((c) => `<a class="chip ${cat === c ? "on" : ""}" href="/zurag?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}</div>` : ""}
     ${list.length ? `<div class="evgrid">${list.map(evCard).join("")}</div>` : `<div class="empty"><b style="color:var(--ink)">Эвент удахгүй нэмэгдэнэ</b><span>Зурагчид зургаа оруулмагц энд гарна.</span></div>`}
   </section></div>` + cartBar();
 }
+const LOCK = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 function evCard(e) {
+  if (e.is_private) return `<div class="ev locked"><a class="cv lockcv" href="/zurag/${esc(e.slug)}">${LOCK}<b>Кодтой эвент</b><span>Зохион байгуулагчаас авсан кодоороо нээнэ</span><span class="pill amb">${esc(e.category)}</span></a><div class="bd"><a href="/zurag/${esc(e.slug)}"><h3>${esc(e.name)}</h3></a><span class="meta"><span class="num">${dateMn(e.event_date)}</span>${e.place ? `·<span>${esc(e.place)}</span>` : ""}</span><div class="counts num"><span>${num(e.photo_count)} зураг</span></div><div class="acts"><a class="btn pri sm" href="/zurag/${esc(e.slug)}">Код оруулах</a></div></div></div>`;
   const cv = e.cover ? media(e.cover.preview_key) : "/assets/img/og-default.jpg";
   return `<div class="ev"><a class="cv" href="/zurag/${esc(e.slug)}"><img src="${esc(cv)}" alt="${esc(e.name)}" loading="lazy"><span class="pill amb">${esc(e.category)}</span>${e.is_free ? '<span class="pill free-pill">Үнэгүй</span>' : ""}</a><div class="bd"><a href="/zurag/${esc(e.slug)}"><h3>${esc(e.name)}</h3></a><span class="meta"><span class="num">${dateMn(e.event_date)}</span>${e.place ? `·<span>${esc(e.place)}</span>` : ""}</span><div class="counts num"><span>${num(e.photo_count)} зураг</span>${e.video_count ? `<span style="color:var(--muted)">${num(e.video_count)} видео</span>` : ""}</div><div class="acts"><a class="btn pri sm" href="/zurag/${esc(e.slug)}">Зураг үзэх</a><a class="btn out sm" href="/zurag/${esc(e.slug)}?face=1">Selfie-гээр хайх</a></div></div></div>`;
 }
@@ -62,6 +63,13 @@ async function vEvent(slug, q) {
   const code = q.get("code") || store.get("bk-code-" + slug, null);
   const ev = await rpc("event_by_slug", { p_slug: slug, p_code: code });
   if (!ev) {
+    const gate = await rpc("event_gate", { p_slug: slug }).catch(() => null);
+    if (gate) {
+      if (code) store.set("bk-code-" + slug, null);
+      setMeta(gate.name, `${dateMn(gate.event_date)} · кодтой эвент`);
+      after(() => $("#gateForm")?.addEventListener("submit", (e) => { e.preventDefault(); const c = e.target.code.value.trim(); if (c) go(`/zurag/${slug}?code=${encodeURIComponent(c)}`, { replace: true }); }));
+      return zhead("") + `<div class="wrap"><section class="block"><div class="gate panel"><span class="gate-ic">${LOCK}</span><span class="pill amb">${esc(gate.category)}</span><h1>${esc(gate.name)}</h1><p class="meta"><span class="num">${dateMn(gate.event_date)}</span>${gate.place ? ` · ${esc(gate.place)}` : ""} · <span class="num">${num(gate.photo_count)}</span> зураг</p><p>Энэ эвентийн зургийг зөвхөн зохион байгуулагчаас авсан кодоор үзнэ.</p><form id="gateForm" class="gate-f"><div class="field"><label for="code">Эвентийн код</label><input id="code" name="code" class="inp num" autocomplete="off" autocapitalize="characters" spellcheck="false" required ${code ? 'aria-invalid="true" aria-describedby="codeErr"' : ""}></div><button class="btn pri">Нээх</button></form>${code ? '<p class="gate-err" id="codeErr" role="alert">Код буруу байна. Дахин шалгаад оруулна уу.</p>' : ""}<a class="meta" href="/zurag">← Бүх эвент</a></div></section></div>`;
+    }
     after(() => $("#codeForm")?.addEventListener("submit", (e) => { e.preventDefault(); const c = e.target.code.value.trim(); if (c) go(`/zurag/${slug}?code=${encodeURIComponent(c)}`, { replace: true }); }));
     return zhead("") + `<div class="wrap"><div class="two"><div class="empty panel"><b style="color:var(--ink)">Эвент олдсонгүй</b><span>Холбоос буруу эсвэл эвент хаагдсан байж болно.</span><a class="btn pri" href="/zurag">Бүх эвент</a></div><form class="panel" id="codeForm"><h2 style="font-size:22px">Хувийн эвент үү?</h2><p class="meta">Зохион байгуулагчаас авсан кодоо оруулна уу.</p><div class="field"><label for="code">Эвентийн код</label><input id="code" name="code" class="inp" autocomplete="off" required></div><button class="btn pri">Нээх</button></form></div></div>`;
   }
@@ -242,7 +250,7 @@ async function faceSearch(blob, cfg) {
   try {
     let found;
     if (cfg.face_engine === "browser") {
-      const { descriptorOf } = await import("./face.js?v=1796287588");
+      const { descriptorOf } = await import("./face.js?v=1796376350");
       const d = await descriptorOf(canvas);
       if (!d) throw new ApiError("no_face", "Зурган дээр царай олдсонгүй. Нүүрээ тод авна уу.");
       const hits = await rpc("match_faces", { p_event: E.ev.id, p_query: Array.from(d), p_threshold: 0.45 });
