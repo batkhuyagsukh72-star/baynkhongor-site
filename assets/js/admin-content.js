@@ -1,10 +1,10 @@
 // Админ → «Сайтын агуулга»: every image and text a visitor sees (except articles), organised by page.
 // Sections on the left, one Save in the top bar, unsaved-changes guard, image picker + library, version history.
-import { $, $$, esc, toast, slugify, dateMn, after, overlay, copy } from "./util.js?v=1796376350";
-import { fn, media, sb } from "./api.js?v=1796376350";
-import { go } from "./main.js?v=1796376350";
-import { C, DEFAULT, setContent, applyChrome } from "./content.js?v=1796376350";
-import { uploadAsset } from "./admin.js?v=1796376350";
+import { $, $$, esc, toast, slugify, dateMn, after, overlay, copy } from "./util.js?v=1796542059";
+import { fn, media, sb } from "./api.js?v=1796542059";
+import { go } from "./main.js?v=1796542059";
+import { C, DEFAULT, setContent, applyChrome } from "./content.js?v=1796542059";
+import { uploadAsset } from "./admin.js?v=1796542059";
 
 /* ───────── what can be edited ───────── */
 const SITE_IMGS = [

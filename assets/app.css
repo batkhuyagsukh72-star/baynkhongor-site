@@ -861,3 +861,12 @@ body.is-admin .top,body.is-admin #ticker,body.is-admin footer{display:none}
 .gate-f .field{flex:1 1 200px;margin:0}
 .gate-err{color:var(--danger,#c0392b);font-weight:700;margin:0}
 .collage .lockp{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(140deg,#1d2430,#0e1218);color:#f2b23a;padding-bottom:30px}
+/* admin prints: one tab per event, sales summary of the chosen event */
+.ev-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:thin}
+.ev-tabs .evt{flex:0 0 auto;display:inline-flex;gap:8px;align-items:center;padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;color:inherit;text-decoration:none;white-space:nowrap}
+.ev-tabs .evt .num{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--amber-soft);color:var(--amber-ink)}
+.ev-tabs .evt.on{background:var(--ink);color:var(--paper);border-color:transparent}
+.ev-tabs .evt.on .num{background:#f2b23a;color:#1c1200}
+.ev-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.ev-sum>div{display:grid;gap:2px;min-width:0}
+.ev-sum b{font-size:18px;overflow-wrap:anywhere}
