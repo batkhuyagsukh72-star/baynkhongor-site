@@ -1,8 +1,8 @@
 // Зурагчны самбар: e-mail code login, events, bulk upload, own media, revenue report, payout details.
-import { $, $$, copy, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796542059";
-import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796542059";
-import { go, setMeta } from "./main.js?v=1796542059";
-import { prepare, put } from "./imgproc.js?v=1796542059";
+import { $, $$, copy, dateMn, esc, fmt, num, pill, slugify, toast, after, downloadCsv, stamp } from "./util.js?v=1796644311";
+import { fn, hasRole, media, rpc, sb, settings, staff } from "./api.js?v=1796644311";
+import { go, setMeta } from "./main.js?v=1796644311";
+import { prepare, put } from "./imgproc.js?v=1796644311";
 
 const CATS = ["Спорт", "Марафон", "Наадам", "Төгсөлт", "Тоглолт", "Сургууль", "Хурим", "Албан ёсны", "Бусад"];
 
@@ -91,7 +91,7 @@ async function vEvents(me) {
         name: f.name.value.trim(), slug: f.slug.value.trim(), category: f.category.value, event_date: f.event_date.value, place: f.place.value.trim() || null,
         has_bibs: f.has_bibs.checked, is_private: f.is_private.checked, access_code: f.is_private.checked ? f.access_code.value.trim() || null : null,
         price_photo: +f.price_photo.value, price_photo3: +f.price_photo3.value, price_photo10: +f.price_photo10.value, price_video: +f.price_video.value,
-        price_print_a5: +f.price_print_a5.value, created_by: me.user_id, status: me.roles.includes("admin") ? "published" : "pending", print_note: f.print_note.value.trim() || null, ...freeRow(f),
+        price_print_a5: +f.price_print_a5.value, price_print_extra: f.price_print_extra.value === "" ? null : +f.price_print_extra.value, created_by: me.user_id, status: me.roles.includes("admin") ? "published" : "pending", print_note: f.print_note.value.trim() || null, ...freeRow(f),
       };
       if (!/^[a-z0-9-]{3,80}$/.test(row.slug)) return toast("Холбоосын нэр зөвхөн латин жижиг үсэг, тоо, зураастай байна");
       const { data, error } = await sb.from("events").insert(row).select("id").single();
@@ -111,7 +111,7 @@ async function vEvents(me) {
       <label class="check"><input type="checkbox" name="is_private"> Кодтой эвент (сайт дээр харагдана, зургийг код мэдэх хүн үзнэ)</label>
       <div class="field" hidden><label for="ne6">Нэвтрэх код</label><input id="ne6" name="access_code" class="inp" maxlength="30"></div>
       ${freeBlock(me)}
-      <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${pr.photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${pr.photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${pr.photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${pr.video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${pr.print_a5 ?? 10000}"></div></div>
+      <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${pr.photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${pr.photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${pr.photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${pr.video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${pr.print_a5 ?? 10000}"></div><div class="field"><label>Нэмэлт хувь ₮</label><input name="price_print_extra" type="number" min="0" step="500" class="inp num" placeholder="А5-тай адил" title="Нэг зургийг 2 ба түүнээс олон хувь угаалгахад нэмэлт хувь бүрийн үнэ. Хоосон бол А5-ын үнээр."></div></div>
       ${printNoteField()}
       <button class="btn pri">Эвент үүсгэх</button></form></div>`;
 }
@@ -222,7 +222,7 @@ function bindManage(me, ev, cfg) {
       name: f.name.value.trim(), category: f.category.value, event_date: f.event_date.value, place: f.place.value.trim() || null,
       has_bibs: f.has_bibs.checked, is_private: f.is_private.checked, access_code: f.is_private.checked ? f.access_code.value.trim() || null : null,
       price_photo: +f.price_photo.value, price_photo3: +f.price_photo3.value, price_photo10: +f.price_photo10.value, price_video: +f.price_video.value,
-      price_print_a5: +f.price_print_a5.value, print_note: f.print_note.value.trim() || null, ...freeRow(f),
+      price_print_a5: +f.price_print_a5.value, price_print_extra: f.price_print_extra.value === "" ? null : +f.price_print_extra.value, print_note: f.print_note.value.trim() || null, ...freeRow(f),
     };
     const { error } = await sb.from("events").update(row).eq("id", ev.id);
     if (error) return toast(error.message, 4000);
@@ -251,7 +251,7 @@ function editForm(me, ev) {
     <label class="check"><input type="checkbox" name="has_bibs" ${ev.has_bibs ? "checked" : ""}> Бибийн дугаартай</label>
     <div class="row"><label class="check"><input type="checkbox" name="is_private" ${ev.is_private ? "checked" : ""}> Кодтой эвент</label><div class="field"><label>Нэвтрэх код</label><input name="access_code" class="inp" maxlength="30" value="${esc(ev.access_code ?? "")}"></div></div>
     ${freeBlock(me, ev)}
-    <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${ev.price_photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${ev.price_photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${ev.price_photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${ev.price_video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${ev.price_print_a5 ?? 10000}"></div></div>
+    <div class="row" data-prices><div class="field"><label>1 зураг ₮</label><input name="price_photo" type="number" min="0" step="100" class="inp num" value="${ev.price_photo}"></div><div class="field"><label>3+ зураг ₮</label><input name="price_photo3" type="number" min="0" step="100" class="inp num" value="${ev.price_photo3}"></div><div class="field"><label>10+ зураг ₮</label><input name="price_photo10" type="number" min="0" step="100" class="inp num" value="${ev.price_photo10}"></div><div class="field"><label>Видео ₮</label><input name="price_video" type="number" min="0" step="100" class="inp num" value="${ev.price_video}"></div><div class="field"><label>А5 угаалгах ₮</label><input name="price_print_a5" type="number" min="0" step="500" class="inp num" value="${ev.price_print_a5 ?? 10000}"></div><div class="field"><label>Нэмэлт хувь ₮</label><input name="price_print_extra" type="number" min="0" step="500" class="inp num" placeholder="А5-тай адил" value="${ev.price_print_extra ?? ""}" title="Нэг зургийг 2 ба түүнээс олон хувь угаалгахад нэмэлт хувь бүрийн үнэ. Хоосон бол А5-ын үнээр."></div></div>
     ${printNoteField(ev)}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri">Хадгалах</button>${me.roles.includes("admin") ? '<button type="button" class="btn out" id="evDel" style="color:var(--danger)">Эвентийг устгах</button>' : ""}</div>
     <p class="meta">Холбоос (${esc(ev.slug)}) хуваалцсан линкүүд эвдрэхгүйн тулд өөрчлөгдөхгүй.</p></form></details>`;
@@ -284,7 +284,7 @@ async function runQueue() {
   try { lock = await navigator.wakeLock?.request("screen"); } catch { /* optional */ }
   const engine = Q.cfg.face_engine === "browser" ? "browser" : "aws";
   let face = null;
-  try { face = await import("./face.js?v=1796542059"); } catch { /* precheck optional */ }
+  try { face = await import("./face.js?v=1796644311"); } catch { /* precheck optional */ }
   try {
     while (true) {
       const batch = Q.rows.filter((r) => r.st === "Хүлээгдэж байна").slice(0, 6);

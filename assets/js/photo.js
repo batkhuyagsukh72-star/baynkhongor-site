@@ -1,9 +1,9 @@
 // Хонгор Зураг: events, gallery, selfie / bib search, cart, checkout (QPay or bank transfer), Миний зургууд.
-import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after } from "./util.js?v=1796542059";
-import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796542059";
-import { go, setMeta } from "./main.js?v=1796542059";
-import { C } from "./content.js?v=1796542059";
-import { track } from "./track.js?v=1796542059";
+import { $, $$, copy, dateMn, deviceToken, esc, fmt, num, overlay, pill, store, toast, after, saveLinks } from "./util.js?v=1796644311";
+import { ApiError, cart, fn, media, rpc, sb, settings } from "./api.js?v=1796644311";
+import { go, setMeta } from "./main.js?v=1796644311";
+import { C } from "./content.js?v=1796644311";
+import { track } from "./track.js?v=1796644311";
 const trackAdd = (id) => track("AddToCart", { content_ids: [String(id)], content_type: "product", currency: "MNT" });
 
 const ZLOGO = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="var(--amber)"/><circle cx="15" cy="15" r="6.5" fill="none" stroke="#2B1B00" stroke-width="2.4"/><path d="M15 1.5v7M28.5 15h-7M15 28.5v-7M1.5 15h7" stroke="#2B1B00" stroke-width="2.4"/></svg>';
@@ -86,7 +86,7 @@ async function vEvent(slug, q) {
   return zhead("") + `<div class="wrap"><div class="ehero"><div class="cv"><img src="${esc(cover)}" alt="${esc(ev.name)}"></div><div class="einfo"><a href="/zurag" class="meta" style="font-weight:700">← Бүх эвент</a><span class="pill amb">${esc(ev.category)}</span><h1>${esc(ev.name)}</h1><span class="meta"><span class="num">${dateMn(ev.event_date)}</span>${ev.place ? `·<span>${esc(ev.place)}</span>` : ""}</span>
     <div class="counts num" style="display:flex;gap:14px;font-weight:800;flex-wrap:wrap"><span>${num(ev.photo_count)} зураг</span>${ev.video_count ? `<span>${num(ev.video_count)} видео</span>` : ""}${ph ? `<span style="color:var(--muted)">Зурагчин: ${esc(ev.photographers.join(", "))}</span>` : ""}</div>
     ${ev.is_free ? `<div class="free-box"><b>Бүх зураг үнэгүй</b><span>${esc(ev.free_note || "Зохион байгуулагч бүх зургийн төлбөрийг төлсөн.")} Зургаа олоод «Татах» дарж бүрэн чанараар нь аваарай.</span></div>` : `<div class="prices"><div class="price"><b class="num">${fmt(ev.price_photo)}</b><span>1 зураг</span></div><div class="price"><b class="num">${fmt(ev.price_photo3)}</b><span>3+ зураг тус бүр</span></div><div class="price"><b class="num">${fmt(ev.price_photo10)}</b><span>10+ зураг тус бүр</span></div></div>
-    <p class="meta">${ev.video_count ? `Видео клип: ${fmt(ev.price_video)} · ` : ""}<a href="/zurag/ugaalga" style="color:var(--teal);font-weight:700">А5 угаалгах: ${fmt(ev.price_print_a5 ?? 10000)}</a> (файл дагалдана)</p>${ev.print_note ? `<p class="print-note">${esc(ev.print_note)}</p>` : ""}`}</div></div>
+    <p class="meta">${ev.video_count ? `Видео клип: ${fmt(ev.price_video)} · ` : ""}<a href="/zurag/ugaalga" style="color:var(--teal);font-weight:700">А5 угаалгах: ${fmt(ev.price_print_a5 ?? 10000)}</a> (файл дагалдана)${ev.price_print_extra != null && ev.price_print_extra !== ev.price_print_a5 ? ` · нэмэлт хувь ${fmt(ev.price_print_extra)}` : ""}</p>${ev.print_note ? `<p class="print-note">${esc(ev.print_note)}</p>` : ""}`}</div></div>
     <div class="search" id="search">${searchBlock()}</div>
     <div class="toolbar"><div id="resbar">${resultBar()}</div></div>
     <div id="gal">${gallery()}</div>
@@ -250,7 +250,7 @@ async function faceSearch(blob, cfg) {
   try {
     let found;
     if (cfg.face_engine === "browser") {
-      const { descriptorOf } = await import("./face.js?v=1796542059");
+      const { descriptorOf } = await import("./face.js?v=1796644311");
       const d = await descriptorOf(canvas);
       if (!d) throw new ApiError("no_face", "Зурган дээр царай олдсонгүй. Нүүрээ тод авна уу.");
       const hits = await rpc("match_faces", { p_event: E.ev.id, p_query: Array.from(d), p_threshold: 0.45 });
@@ -279,10 +279,8 @@ async function freeDownload(ids, btn) {
   if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Бэлтгэж байна…"; }
   try {
     const r = await fn("free-download", { media_ids: ids, code: E.code });
-    for (const [i, l] of r.links.entries()) {
-      setTimeout(() => { const a = document.createElement("a"); a.href = l.url; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }, i * 900);
-    }
-    toast(r.links.length > 1 ? `${r.links.length} зураг татаж байна. Хөтөч асуувал «Зөвшөөрөх» дарна уу.` : "Зураг татагдаж байна", 4000);
+    await saveLinks(`baynkhongor-${E.ev?.slug ?? "zurag"}-${r.links.length}.zip`, r.links.map((l, i) => ({ url: l.url, filename: l.filename ?? `baynkhongor-${i + 1}.jpg` })), btn);
+    toast(r.links.length > 1 ? `${r.links.length} зураг нэг zip файлаар татагдлаа` : "Зураг татагдаж байна", 4000);
   } catch (err) { toast(err.message, 4000); }
   finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; } }
 }
@@ -305,7 +303,7 @@ function openLb(i) {
     const n = e.target.closest("[data-nav]"); if (n) { k += +n.dataset.nav; redraw(); return; }
     const fl = e.target.closest("[data-lbfree]"); if (fl) { freeDownload([+fl.dataset.lbfree], fl); return; }
     const a = e.target.closest("[data-lbadd]"); if (a) { const on = cart.toggle(+a.dataset.lbadd); if (on) trackAdd(+a.dataset.lbadd); toast(on ? "Сагсанд нэмэгдлээ" : "Сагснаас хасагдлаа"); redraw(); return; }
-    const pr = e.target.closest("[data-lbprint]"); if (pr) { const id = +pr.dataset.lbprint, on = !cart.isPrint(id); cart.setPrint(id, on); toast(on ? `А5 угаалгахаар сагсанд нэмэгдлээ (файл дагалдана).${E.ev?.print_note ? " " + E.ev.print_note : ""}` : "Угаалгах сонголт хасагдлаа", on && E.ev?.print_note ? 4500 : undefined); redraw(); return; }
+    const pr = e.target.closest("[data-lbprint]"); if (pr) { const id = +pr.dataset.lbprint, on = !cart.isPrint(id); cart.setPrint(id, on); toast(on ? `А5 угаалгахаар сагсанд нэмэгдлээ (файл дагалдана). Хэдэн хувь угаалгахаа сагсанд сонгоно.${E.ev?.print_note ? " " + E.ev.print_note : ""}` : "Угаалгах сонголт хасагдлаа", on ? 4500 : undefined); redraw(); return; }
     const r = e.target.closest("[data-remove]"); if (r) { o.close(); removalForm(+r.dataset.remove); }
   });
 }
@@ -326,23 +324,24 @@ async function vCart() {
   const ids = cart.ids();
   if (!ids.length) return zhead("cart") + `<div class="wrap"><div class="empty"><h2 style="color:var(--ink);font-size:30px">Сагс хоосон байна</h2><span>Эвентээс зургаа сонгоод энд нэмнэ.</span><a class="btn pri" href="/zurag">Эвентүүд үзэх</a></div></div>`;
   const printIds = cart.prints();
-  const [items, quote, cfg] = await Promise.all([rpc("media_by_ids", { p_ids: ids }), rpc("quote_cart", { p_media: ids, p_print: printIds }), settings()]);
+  const [items, quote, cfg] = await Promise.all([rpc("media_by_ids", { p_ids: ids }), rpc("quote_cart", { p_media: ids, p_print: printIds, p_qty: printIds.map((id) => cart.qty(id)) }), settings()]);
   const gone = ids.filter((id) => !items.some((m) => m.id === id));
   if (gone.length) { gone.forEach((id) => cart.toggle(id)); }
   const qmap = new Map(quote.map((x) => [x.media_id, x]));
   const subtotal = quote.reduce((s, x) => s + x.base_price, 0), total = quote.reduce((s, x) => s + x.unit_price, 0);
   const manual = cfg.manual_payment?.enabled;
   const nPrint = quote.filter((x) => x.print_size).length;
+  const nCopies = quote.filter((x) => x.print_size).reduce((a, x) => a + (x.print_qty ?? 1), 0);
   // Seat delivery when every print comes from an event whose organisers bring prints to the seat (events.print_note).
   const printItems = items.filter((m) => qmap.get(m.id)?.print_size);
   const notes = [...new Set(printItems.map((m) => m.print_note).filter(Boolean))];
   const toSeat = nPrint > 0 && printItems.every((m) => m.print_note);
   after(() => bindCart(total, nPrint, toSeat));
   return zhead("cart") + `<div class="wrap"><div class="two"><div class="panel"><h1 style="font-size:32px">Сагс <span class="meta num">${items.length} файл</span></h1>
-    ${items.map((m) => `<div class="citem"><div class="th"><img src="${esc(media(m.thumb_key))}" alt=""></div><div style="min-width:0"><b>${esc(m.event_name)}</b><div class="meta">${m.kind === "video" ? "Видео клип" : qmap.get(m.id)?.print_size ? "А5 угаалгах + файл" : "Файл"} · <span class="num">${fmt(qmap.get(m.id)?.unit_price ?? 0)}</span></div>${m.kind === "photo" ? `<label class="check" style="font-size:13px;margin-top:4px"><input type="checkbox" data-print="${m.id}" ${qmap.get(m.id)?.print_size ? "checked" : ""}> А5 угаалгах</label>` : ""}</div><button class="btn out sm" data-rm="${m.id}">Хасах</button></div>`).join("")}
+    ${items.map((m) => `<div class="citem"><div class="th"><img src="${esc(media(m.thumb_key))}" alt=""></div><div style="min-width:0"><b>${esc(m.event_name)}</b><div class="meta">${m.kind === "video" ? "Видео клип" : qmap.get(m.id)?.print_size ? `А5 угаалгах${(qmap.get(m.id)?.print_qty ?? 1) > 1 ? ` × ${qmap.get(m.id).print_qty} хувь` : ""} + файл` : "Файл"} · <span class="num">${fmt(qmap.get(m.id)?.unit_price ?? 0)}</span></div>${m.kind === "photo" ? `<div class="pr-row"><label class="check" style="font-size:13px"><input type="checkbox" data-print="${m.id}" ${qmap.get(m.id)?.print_size ? "checked" : ""}> А5 угаалгах</label>${qmap.get(m.id)?.print_size ? `<div class="qty" role="group" aria-label="Хэдэн хувь угаалгах"><button type="button" data-qty="${m.id}" data-d="-1" aria-label="Нэгээр хасах" ${(qmap.get(m.id)?.print_qty ?? 1) <= 1 ? "disabled" : ""}>−</button><span class="num" aria-live="polite">${qmap.get(m.id)?.print_qty ?? 1}</span><button type="button" data-qty="${m.id}" data-d="1" aria-label="Нэгээр нэмэх" ${(qmap.get(m.id)?.print_qty ?? 1) >= 20 ? "disabled" : ""}>+</button><span class="meta">хувь</span></div>` : ""}</div>` : ""}</div><button class="btn out sm" data-rm="${m.id}">Хасах</button></div>`).join("")}
     ${gone.length ? `<p class="note">${gone.length} файл зарагдахаа больсон тул сагснаас хасагдлаа.</p>` : ""}</div>
     <form class="panel" id="payForm"><h2 style="font-size:24px">Төлбөр</h2>
-      <div class="sum"><span>${[items.length - nPrint ? `${items.length - nPrint} файл` : "", nPrint ? `${nPrint} А5 угаалгах` : ""].filter(Boolean).join(" · ")}</span><b class="num">${fmt(subtotal)}</b></div>
+      <div class="sum"><span>${[items.length - nPrint ? `${items.length - nPrint} файл` : "", nPrint ? `${nPrint} зураг А5 угаалгах${nCopies > nPrint ? ` (${nCopies} хувь)` : ""}` : ""].filter(Boolean).join(" · ")}</span><b class="num">${fmt(subtotal)}</b></div>
       ${subtotal > total ? `<div class="sum" style="color:var(--ok)"><span>Олон зургийн хямдрал</span><b class="num">−${fmt(subtotal - total)}</b></div>` : items.length > nPrint ? `<div class="note">3 ба түүнээс дээш файл авбал нэг бүр нь хямдарна.</div>` : ""}
       <div class="sum tot"><span>Нийт</span><span class="num">${fmt(total)}</span></div>
       ${nPrint && toSeat ? `<fieldset class="paybox" style="border:0;margin:0"><b>Угаалгасан зургийг танд авчирч өгнө</b>
@@ -366,6 +365,7 @@ async function vCart() {
 function bindCart(total, nPrint, toSeat) {
   $$("[data-rm]").forEach((b) => b.addEventListener("click", () => { cart.toggle(+b.dataset.rm); go("/sags", { replace: true }); }));
   $$("[data-print]").forEach((b) => b.addEventListener("change", () => { cart.setPrint(+b.dataset.print, b.checked); go("/sags", { replace: true }); }));
+  $$("[data-qty]").forEach((b) => b.addEventListener("click", () => { const id = +b.dataset.qty; cart.setQty(id, cart.qty(id) + Number(b.dataset.d)); go("/sags", { replace: true }); }));
   let method = "qpay";
   $$("[data-method]").forEach((b) => b.addEventListener("click", () => { method = b.dataset.method; if (b.type === "button") $("#payForm").requestSubmit(); }));
   $("#payForm").addEventListener("submit", async (e) => {
@@ -380,7 +380,7 @@ function bindCart(total, nPrint, toSeat) {
     }
     const btns = $$("#payForm button"); btns.forEach((b) => (b.disabled = true));
     try {
-      const r = await fn("checkout", { media_ids: cart.ids(), print_ids: cart.prints(), token: deviceToken(), phone: phone || null, email: email || null, method, ...extra });
+      const r = await fn("checkout", { media_ids: cart.ids(), print_ids: cart.prints(), print_qty: cart.printQty(), token: deviceToken(), phone: phone || null, email: email || null, method, ...extra });
       track("InitiateCheckout", { value: r.total, currency: "MNT", num_items: r.items });
       payModal(r);
     } catch (err) { toast(err.message, 4000); }
@@ -436,7 +436,7 @@ async function vMy() {
   const orders = new Map();
   for (const r of rows) {
     if (!orders.has(r.order_id)) orders.set(r.order_id, { id: r.order_id, code: r.code, status: r.status, total: r.total, created_at: r.created_at, fulfillment: r.fulfillment, delivery_method: r.delivery_method, items: [] });
-    orders.get(r.order_id).items.push({ media_id: r.media_id, thumb_key: r.thumb_key, kind: r.kind, print_size: r.print_size });
+    orders.get(r.order_id).items.push({ media_id: r.media_id, thumb_key: r.thumb_key, kind: r.kind, print_size: r.print_size, print_qty: r.print_qty ?? 1 });
   }
   const recovered = store.get("bk-recovered", []);
   const rec = [];
@@ -446,9 +446,9 @@ async function vMy() {
   const list = [...orders.values(), ...rec.filter((r) => !orders.has(r.id))];
   after(() => bindMy(list));
   const orderHtml = (o) => `<div class="panel" style="margin-bottom:16px" data-order="${esc(o.id)}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b>Захиалга <span class="num">${esc(o.code)}</span> ${pill(o.status)}</b><span class="meta num">${dateMn(o.created_at, true)} · ${fmt(o.total)}</span></div>
-    ${o.fulfillment && o.status === "paid" ? `<div class="note">А5 угаалгах ${o.items.filter((i) => i.print_size).length} зураг · <b>${esc(PRINT_MN[o.fulfillment] ?? o.fulfillment)}</b>${o.fulfillment === "ready" ? ` · захиалгын кодоо хэлээд оффисоос авна уу: ${esc(C.print.pickup)}` : ""}</div>` : ""}
+    ${o.fulfillment && o.status === "paid" ? `<div class="note">А5 угаалгах ${o.items.filter((i) => i.print_size).length} зураг${o.items.filter((i) => i.print_size).reduce((a, i) => a + (i.print_qty ?? 1), 0) > o.items.filter((i) => i.print_size).length ? ` (${o.items.filter((i) => i.print_size).reduce((a, i) => a + (i.print_qty ?? 1), 0)} хувь)` : ""} · <b>${esc(PRINT_MN[o.fulfillment] ?? o.fulfillment)}</b>${o.fulfillment === "ready" ? ` · захиалгын кодоо хэлээд оффисоос авна уу: ${esc(C.print.pickup)}` : ""}</div>` : ""}
     ${o.status === "paid" ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn teal sm" data-dlall="${esc(o.id)}">Бүгдийг татах (${o.items.length})</button></div>` : o.status === "pending" ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="meta">Төлбөр хүлээгдэж байна.</span><button class="btn out sm" data-recheck="${esc(o.id)}">Төлбөр шалгах</button></div>` : ""}
-    <div class="grid">${o.items.map((it) => `<div class="tile" style="cursor:default"><img src="${esc(media(it.thumb_key))}" alt="" loading="lazy">${it.print_size ? '<span class="me" style="background:var(--teal)">А5</span>' : ""}${o.status === "paid" ? `<button class="add" style="opacity:1;background:var(--teal)" data-dl="${esc(o.id)}:${it.media_id}">Татах</button>` : ""}</div>`).join("")}</div></div>`;
+    <div class="grid">${o.items.map((it) => `<div class="tile" style="cursor:default"><img src="${esc(media(it.thumb_key))}" alt="" loading="lazy">${it.print_size ? `<span class="me" style="background:var(--teal)">А5${(it.print_qty ?? 1) > 1 ? ` × ${it.print_qty}` : ""}</span>` : ""}${o.status === "paid" ? `<button class="add" style="opacity:1;background:var(--teal)" data-dl="${esc(o.id)}:${it.media_id}">Татах</button>` : ""}</div>`).join("")}</div></div>`;
   return zhead("my") + `<div class="wrap"><section class="block"><h1 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:14px">Миний зургууд</h1>
     ${list.length ? list.map(orderHtml).join("") : `<div class="empty panel" style="margin-bottom:16px"><b style="color:var(--ink)">Энэ төхөөрөмжөөс худалдан авалт хийгээгүй байна</b><span>Зураг авсны дараа энд бүрэн чанараар нь хадгалагдана.</span><a class="btn pri" href="/zurag">Эвентүүд үзэх</a></div>`}
     <form class="panel" id="recForm" style="max-width:460px"><h2 style="font-size:22px">Өөр төхөөрөмжөөс авсан уу?</h2><p class="meta">Захиалгын код болон төлбөр хийхдээ оруулсан утасны дугаараа бичнэ үү.</p><div class="field"><label for="rcode">Захиалгын код</label><input id="rcode" class="inp" placeholder="ХЗ-123456" required></div><div class="field"><label for="rphone">Утасны дугаар</label><input id="rphone" class="inp num" inputmode="numeric" maxlength="8" required></div><button class="btn pri">Сэргээх</button></form>
@@ -459,12 +459,10 @@ function credFor(list, id) {
   const o = list.find((x) => x.id === id);
   return o?.cred ?? { order_id: id, token: deviceToken() };
 }
-async function download(cred, mediaId) {
+async function download(cred, mediaId, btn, code) {
   const r = await fn("download", { ...cred, media_id: mediaId });
-  for (const [i, l] of r.links.entries()) {
-    setTimeout(() => { const a = document.createElement("a"); a.href = l.url; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }, i * 900);
-  }
-  if (r.links.length > 1) toast(`${r.links.length} файл татаж байна. Хөтөч асуувал «Зөвшөөрөх» дарна уу.`, 5000);
+  await saveLinks(`baynkhongor-${code ?? "zurag"}.zip`, r.links, btn);
+  if (r.links.length > 1) toast(`${r.links.length} файл нэг zip файлаар татагдлаа`, 4000);
 }
 function bindMy(list) {
   $("#app").onclick = async (e) => {
@@ -473,7 +471,7 @@ function bindMy(list) {
     const re = e.target.closest("[data-recheck]");
     try {
       if (d) { const [id, mid] = d.dataset.dl.split(":"); d.disabled = true; await download(credFor(list, id), +mid); d.disabled = false; }
-      if (all) { all.disabled = true; await download(credFor(list, all.dataset.dlall)); all.disabled = false; }
+      if (all) { all.disabled = true; try { await download(credFor(list, all.dataset.dlall), undefined, all, list.find((x) => x.id === all.dataset.dlall)?.code); } catch (err) { toast(err.message, 4000); } all.disabled = false; }
       if (re) { const s = await fn("order-status", credFor(list, re.dataset.recheck)); if (s.order.status === "paid") go("/minii-zurag", { replace: true }); else toast("Төлбөр хараахан баталгаажаагүй"); }
     } catch (err) { toast(err.message, 4000); }
   };

@@ -870,3 +870,12 @@ body.is-admin .top,body.is-admin #ticker,body.is-admin footer{display:none}
 .ev-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .ev-sum>div{display:grid;gap:2px;min-width:0}
 .ev-sum b{font-size:18px;overflow-wrap:anywhere}
+/* A5 copies: stepper in the cart, badge in the admin print list */
+.pr-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.qty{display:inline-flex;align-items:center;gap:6px}
+.qty button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:18px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation}
+.qty button:hover:not(:disabled){border-color:var(--teal)}
+.qty button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.qty button:disabled{opacity:.4;cursor:not-allowed}
+.qty .num{min-width:22px;text-align:center;font-weight:800;font-size:16px}
+.qty-badge{position:absolute;top:6px;right:6px;z-index:2;padding:3px 9px;border-radius:999px;background:#f2b23a;color:#1c1200;font-weight:900;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.3)}

@@ -1,4 +1,4 @@
-import { store } from "./util.js?v=1796542059";
+import { store } from "./util.js?v=1796644311";
 
 const C = window.BK_CONFIG;
 export const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
@@ -79,7 +79,7 @@ export const cart = {
     document.dispatchEvent(new CustomEvent("cart"));
     return i < 0;
   },
-  clear() { store.set("bk-cart", []); store.set("bk-print", []); document.dispatchEvent(new CustomEvent("cart")); },
+  clear() { store.set("bk-cart", []); store.set("bk-print", []); store.set("bk-print-qty", {}); document.dispatchEvent(new CustomEvent("cart")); },
   /* A5 prints: a subset of the cart ids */
   prints: () => store.get("bk-print", []).filter((id) => cart.ids().includes(id)),
   isPrint: (id) => cart.prints().includes(id),
@@ -88,6 +88,16 @@ export const cart = {
     const p = new Set(store.get("bk-print", []));
     on ? p.add(id) : p.delete(id);
     store.set("bk-print", [...p]);
+    if (!on) cart.setQty(id, 1);
     document.dispatchEvent(new CustomEvent("cart"));
   },
+  /* copies of one A5 print, 1–20 */
+  qty: (id) => Math.min(20, Math.max(1, Number(store.get("bk-print-qty", {})[id]) || 1)),
+  setQty(id, n) {
+    const q = store.get("bk-print-qty", {});
+    n = Math.min(20, Math.max(1, Math.round(n) || 1));
+    if (n === 1) delete q[id]; else q[id] = n;
+    store.set("bk-print-qty", q);
+  },
+  printQty: () => cart.prints().map((id) => cart.qty(id)),
 };

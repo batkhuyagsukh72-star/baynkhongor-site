@@ -1,11 +1,11 @@
 // Редакцийн самбар: dashboard, articles editor, monthly local events, photo events, orders, staff & payouts,
 // removal requests & tips, settings & ad slots. Every write is also enforced by RLS on the server.
-import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN } from "./util.js?v=1796542059";
-import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796542059";
-import { go, setMeta } from "./main.js?v=1796542059";
-import { loginView, logout } from "./studio.js?v=1796542059";
-import { put } from "./imgproc.js?v=1796542059";
-import { C, logoSrc } from "./content.js?v=1796542059";
+import { $, $$, dateMn, esc, fmt, num, pill, slugify, toast, TOPICS, SOUMS, after, downloadCsv, stamp, STATUS_MN, saveLinks } from "./util.js?v=1796644311";
+import { fn, hasRole, media, rpc, sb, staff } from "./api.js?v=1796644311";
+import { go, setMeta } from "./main.js?v=1796644311";
+import { loginView, logout } from "./studio.js?v=1796644311";
+import { put } from "./imgproc.js?v=1796644311";
+import { C, logoSrc } from "./content.js?v=1796644311";
 
 const I = {
   dash: '<rect x="3" y="3" width="7" height="8" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="15" width="7" height="6" rx="1.6"/>',
@@ -70,7 +70,7 @@ export async function view(p, q) {
   const cur = allowed.find(([k]) => k === tab) ? tab : allowed[0][0];
   if (cur !== tab) { go("/admin" + (allowed[0][0] ? "/" + allowed[0][0] : ""), { replace: true }); return ""; }
   const stats = hasRole(me, "admin") ? await rpc("admin_stats", {}).catch(() => ({})) : {};
-  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796542059")).vContent(...x), ugaalga: vPrints };
+  const V = { "": vDash, medee: sub ? vEditor : vArticles, "arga-hemjee": vLocal, eventuud: vEvents, zahialga: vOrders, ajiltan: vStaff, husel: vRequests, tohirgoo: vSettings, agulga: async (...x) => (await import("./admin-content.js?v=1796644311")).vContent(...x), ugaalga: vPrints };
   const body = await V[cur](me, q, sub, stats);
   const [, label, , , , hint] = TABS.find(([k]) => k === cur);
   const title = cur === "medee" && sub ? (sub === "new" ? "Шинэ мэдээ" : "Мэдээ засах") : label;
@@ -97,7 +97,7 @@ export async function view(p, q) {
   const initials = (me.display_name || me.email).trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const acts = cur === "medee" && !sub && hasRole(me, "journalist") ? `<a class="btn pri sm" href="/admin/medee/new">${ic("plus")}<span class="lbl">Шинэ мэдээ</span></a>`
     : cur === "eventuud" ? `<a class="btn pri sm" href="/studio#newEvent">${ic("plus")}<span class="lbl">Шинэ эвент</span></a>`
-    : cur === "agulga" ? (await import("./admin-content.js?v=1796542059")).topActions() : "";
+    : cur === "agulga" ? (await import("./admin-content.js?v=1796644311")).topActions() : "";
   return `<div class="adm">
     <aside class="adm-side" id="admSide" aria-label="Самбарын цэс">
       <div class="adm-brand"><img src="${esc(logoSrc())}" alt="" width="36" height="36"><div><b>${esc(C.brand.name)}</b><small>Редакцийн самбар</small></div><button class="adm-x" id="admClose" aria-label="Цэс хаах">${ic("close")}</button></div>
@@ -614,7 +614,7 @@ const FUL = [["new", "Хүлээн авсан"], ["printing", "Хэвлэж ба
 async function vPrints(me, q) {
   const f = q.get("f") ?? "open";
   const evSel = Number(q.get("ev")) || 0;
-  let r = sb.from("orders").select("id, code, status, total, phone, recipient_name, delivery_method, delivery_address, fulfillment, fulfillment_note, paid_at, created_at, order_items(media_id, event_id, print_size, unit_price, media:media_id(thumb_key, preview_key))")
+  let r = sb.from("orders").select("id, code, status, total, phone, recipient_name, delivery_method, delivery_address, fulfillment, fulfillment_note, paid_at, created_at, order_items(media_id, event_id, print_size, print_qty, unit_price, media:media_id(thumb_key, preview_key))")
     .not("fulfillment", "is", null).eq("status", "paid").order("paid_at", { ascending: true }).limit(300);
   if (f === "open") r = r.in("fulfillment", ["new", "printing", "ready"]);
   else if (f !== "all") r = r.eq("fulfillment", f);
@@ -628,7 +628,8 @@ async function vPrints(me, q) {
   const printsOf = (o) => (o.order_items ?? []).filter((i) => i.print_size && (!evSel || i.event_id === evSel));
   const data = (all ?? []).filter((o) => printsOf(o).length);
   const perEv = new Map();
-  for (const o of all ?? []) for (const i of o.order_items ?? []) if (i.print_size) perEv.set(i.event_id, (perEv.get(i.event_id) ?? 0) + 1);
+  for (const o of all ?? []) for (const i of o.order_items ?? []) if (i.print_size) perEv.set(i.event_id, (perEv.get(i.event_id) ?? 0) + (i.print_qty ?? 1));
+  const copies = (items) => items.reduce((a, i) => a + (i.print_qty ?? 1), 0);
   if (evSel && !perEv.has(evSel)) perEv.set(evSel, 0);
   const evOrder = (evRows ?? []).map((e) => e.id).filter((id) => perEv.has(id));
   const allPrints = [...perEv.values()].reduce((a, b) => a + b, 0);
@@ -643,16 +644,17 @@ async function vPrints(me, q) {
       await sb.from("orders").update({ fulfillment_note: inp.value.trim() || null }).eq("id", inp.dataset.note);
       toast("Тэмдэглэл хадгалагдлаа");
     }));
-    $("#prXls")?.addEventListener("click", () => downloadCsv(`ugaalga-${evSel ? "ev" + evSel + "-" : ""}${f}-${stamp()}.csv`, ["Эвент", "Код", "Авах хүн", "Утас", "Хүлээлгэх", "А5 тоо", "Зургийн дугаар", "Төлөв", "Тэмдэглэл", "Төлсөн"],
-      data.map((o) => { const pr = printsOf(o); return [[...new Set(pr.map((p) => evName[p.event_id] ?? p.event_id))].join(", "), o.code, o.recipient_name, o.phone, o.delivery_method === "delivery" ? "Суудал дээр нь: " + (o.delivery_address ?? "") : "Оффисоос авна", pr.length, pr.map((p) => p.media_id).join(" "), FUL.find(([k]) => k === o.fulfillment)?.[1] ?? o.fulfillment, o.fulfillment_note, dateMn(o.paid_at, true)]; })));
+    $("#prXls")?.addEventListener("click", () => downloadCsv(`ugaalga-${evSel ? "ev" + evSel + "-" : ""}${f}-${stamp()}.csv`, ["Эвент", "Код", "Авах хүн", "Утас", "Хүлээлгэх", "А5 хувь", "Зураг (×хувь)", "Төлөв", "Тэмдэглэл", "Төлсөн"],
+      data.map((o) => { const pr = printsOf(o); return [[...new Set(pr.map((p) => evName[p.event_id] ?? p.event_id))].join(", "), o.code, o.recipient_name, o.phone, o.delivery_method === "delivery" ? "Суудал дээр нь: " + (o.delivery_address ?? "") : "Оффисоос авна", copies(pr), pr.map((p) => `#${p.media_id}${(p.print_qty ?? 1) > 1 ? "×" + p.print_qty : ""}`).join(" "), FUL.find(([k]) => k === o.fulfillment)?.[1] ?? o.fulfillment, o.fulfillment_note, dateMn(o.paid_at, true)]; })));
     $$("[data-printdl]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try {
         const res = await fn("download", { order_id: b.dataset.printdl });
-        const want = new Set(JSON.parse(b.dataset.ids));
-        const links = res.links.filter((l) => want.has(l.media_id));
-        links.forEach((l, i) => setTimeout(() => { const a = document.createElement("a"); a.href = l.url; document.body.appendChild(a); a.click(); a.remove(); }, i * 900));
-        toast(`${links.length} эх файл татаж байна`);
+        const want = new Map(JSON.parse(b.dataset.ids));
+        // file names carry the copies: A5_x2_<code>_<id>.jpg, so the print shop sees how many to print
+        const links = res.links.filter((l) => want.has(l.media_id)).map((l) => ({ url: l.url, filename: `A5_x${want.get(l.media_id)}_${b.dataset.code}_${l.media_id}.${(l.filename ?? "").split(".").pop() || "jpg"}` }));
+        await saveLinks(`A5_${b.dataset.code}.zip`, links, b);
+        toast(links.length > 1 ? `${links.length} эх файл нэг zip-ээр татагдлаа` : "Эх файл татагдаж байна");
       } catch (err) { toast(err.message); }
       b.disabled = false;
     }));
@@ -667,8 +669,8 @@ async function vPrints(me, q) {
       const evs = [...new Set(prints.map((p) => p.event_id))];
       const other = evSel ? (o.order_items ?? []).filter((i) => i.print_size && i.event_id !== evSel).length : 0;
       return `<div class="panel"><div class="shead"><div><span class="pill amb" style="margin:0 0 6px">${evs.map((id) => esc(evName[id] ?? "#" + id)).join(" · ")}</span><br><b class="num">${esc(o.code)}</b> · ${esc(o.recipient_name ?? "")} · <span class="num">${esc(o.phone ?? "")}</span>${other ? `<div class="meta">Энэ захиалгад өөр эвентийн ${other} зураг бас бий (төлөв нь хамтдаа солигдоно)</div>` : ""}<div class="meta">${o.delivery_method === "delivery" ? `<span class="pill free-pill" style="margin:0">Суудал дээр нь хүргэх</span> ${esc(o.delivery_address ?? "суудал бичээгүй — нэрээр нь олно")}` : "Оффисоос очиж авна"} · төлсөн ${dateMn(o.paid_at, true)}</div></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="inp" data-ful="${o.id}" style="width:auto">${FUL.map(([k, t]) => `<option value="${k}" ${o.fulfillment === k ? "selected" : ""}>${t}</option>`).join("")}</select><button class="btn teal sm" data-printdl="${o.id}" data-ids="${esc(JSON.stringify(prints.map((p) => p.media_id)))}">Эх файл татах (${prints.length})</button></div></div>
-        <div class="mgrid">${prints.map((p) => `<div class="mcell"><a href="${esc(media(p.media?.preview_key))}" target="_blank"><img src="${esc(media(p.media?.thumb_key))}" alt=""></a><div class="mbar"><span>А5 · #${p.media_id}</span></div></div>`).join("")}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="inp" data-ful="${o.id}" style="width:auto">${FUL.map(([k, t]) => `<option value="${k}" ${o.fulfillment === k ? "selected" : ""}>${t}</option>`).join("")}</select><button class="btn teal sm" data-printdl="${o.id}" data-code="${esc(o.code)}" data-ids="${esc(JSON.stringify(prints.map((p) => [p.media_id, p.print_qty ?? 1])))}">Эх файл татах (${prints.length}${copies(prints) > prints.length ? ` зураг · ${copies(prints)} хувь` : ""})</button></div></div>
+        <div class="mgrid">${prints.map((p) => `<div class="mcell"><a href="${esc(media(p.media?.preview_key))}" target="_blank"><img src="${esc(media(p.media?.thumb_key))}" alt=""></a>${(p.print_qty ?? 1) > 1 ? `<span class="qty-badge" aria-label="${p.print_qty} хувь">×${p.print_qty}</span>` : ""}<div class="mbar"><span>А5 · #${p.media_id}${(p.print_qty ?? 1) > 1 ? ` · ${p.print_qty} хувь` : ""}</span></div></div>`).join("")}</div>
         <input class="inp" data-note="${o.id}" value="${esc(o.fulfillment_note ?? "")}" placeholder="Тэмдэглэл (жишээ: 12/02 өгнө)"></div>`;
     }).join("") || `<p class="meta">${evSel ? "Энэ эвентэд" : ""} угаалгах захиалга алга.</p>`}</div>`;
 }
